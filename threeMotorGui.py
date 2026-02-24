@@ -726,17 +726,48 @@ class THREEMOTORGUI(QWidget):
         self.jogStep_2.setFocus()
         self.refShow()
 
-    def focusInEvent(self, event):
-        super().focusInEvent(event)
-        self.threadLat.positionSleep = 0.05
-        self.threadVert.positionSleep = 0.05
-        self.threadFoc.positionSleep = 0.05
+    # def focusInEvent(self, event):
+    #     super().focusInEvent(event)
+    #     self.threadLat.positionSleep = 0.05
+    #     self.threadVert.positionSleep = 0.05
+    #     self.threadFoc.positionSleep = 0.05
 
-    def focusOutEvent(self, event):
-        super().focusOutEvent(event)
-        self.threadLat.positionSleep = 1
-        self.threadVert.positionSleep = 1
-        self.threadFoc.positionSleep = 1
+    # def focusOutEvent(self, event):
+    #     super().focusOutEvent(event)
+    #     self.threadLat.positionSleep = 1
+    #     self.threadVert.positionSleep = 1
+    #     self.threadFoc.positionSleep = 1
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.ActivationChange:
+            if self.isActiveWindow():
+                self.threadLat.setPositionSleep(0.05)
+                self.threadVert.setPositionSleep(0.05)
+                self.threadFoc.setPositionSleep(0.05)
+                # print('window active')
+            else:
+                self.threadLat.setPositionSleep(1)
+                self.threadVert.setPositionSleep(1)
+                self.threadFoc.setPositionSleep(1)
+                # print('window inactive')
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self.threadLat.setPositionSleep(10)
+        self.threadVert.setPositionSleep(10)
+        self.threadFoc.setPositionSleep(10)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.isActiveWindow():
+            self.threadLat.setPositionSleep(0.05)
+            self.threadVert.setPositionSleep(0.05)
+            self.threadFoc.setPositionSleep(0.05)
+        else:
+            self.threadLat.setPositionSleep(1) 
+            self.threadVert.setPositionSleep(1)
+            self.threadFoc.setPositionSleep(1)
 
     def actionButton(self):
         self.unitFocBouton.currentIndexChanged.connect(self.unitFoc)
@@ -1330,20 +1361,24 @@ class THREEMOTORGUI(QWidget):
 
     def closeEvent(self, event):
         self.fini()
-        time.sleep(0.1)
+        
         event.accept()
 
     def fini(self):
         self.threadLat.stopThread()
+        self.threadLat.wait(1000)
         self.threadVert.stopThread()
+        self.threadVert.wait(1000)
         self.threadFoc.stopThread()
+        self.threadFoc.wait(1000)
+
         self.threadEtatLat.stopThread()
         self.threadEtatVert.stopThread()
         self.threadEtatFoc.stopThread()
         self.isWinOpen = False
-        time.sleep(0.1)
+        #time.sleep(0.1)
         self.updateDB()
-        time.sleep(0.2)
+        #time.sleep(0.2)
 
 
 class REF3M(QWidget):
@@ -1463,6 +1498,11 @@ class PositionThread(QtCore.QThread):
         self.positionSleep = 0.05
         self.etat_old = ""
         self.Posi_old = 0
+    def GetPositionSleep(self):
+        return self.positionSleep
+    
+    def setPositionSleep(self, value):
+        self.positionSleep = value
 
     def run(self):
         while True:
@@ -1470,7 +1510,8 @@ class PositionThread(QtCore.QThread):
                 break
             else:
                 Posi = (self.MOT.position())
-                time.sleep(self.positionSleep)
+                positionSleepVa = self.GetPositionSleep()
+                time.sleep(positionSleepVa)
                 try:
                     if self.Posi_old != Posi :
                         self.POS.emit(Posi)
@@ -1483,7 +1524,7 @@ class PositionThread(QtCore.QThread):
 
     def stopThread(self):
         self.stop = True
-        time.sleep(0.1)
+        # time.sleep(0.1)
 
 
 class EtatThread(QtCore.QThread):
@@ -1515,7 +1556,7 @@ class EtatThread(QtCore.QThread):
 
     def stopThread(self):
         self.stop = True
-        time.sleep(0.1)
+        # time.sleep(0.1)
 
 class LogWindow(QDialog):
     """Fenêtre de log modernisée"""

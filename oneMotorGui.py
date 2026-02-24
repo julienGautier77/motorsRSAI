@@ -528,14 +528,35 @@ class ONEMOTORGUI(QWidget):
         self.refShow()
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-    def focusOutEvent(self, event):
-        super().focusOutEvent(event)
-        self.thread.positionSleep = 1
-        # print('focus out')
+    # def focusOutEvent(self, event):
+    #     super().focusOutEvent(event)
+    #     self.thread.positionSleep = 1
+    #     # print('focus out')
 
-    def focusInEvent(self, event):
-        super().focusInEvent(event)
-        self.thread.positionSleep = 0.02
+    # def focusInEvent(self, event):
+    #     super().focusInEvent(event)
+    #     self.thread.positionSleep = 0.02
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QtCore.QEvent.Type.ActivationChange:
+            if self.isActiveWindow():
+                self.thread.setPositionSleep(0.05)
+                # print('window active')
+            else:
+                self.thread.setPositionSleep(0.5)
+                # print('window inactive')
+
+    def hideEvent(self, event):
+        super().hideEvent(event)
+        self.thread.setPositionSleep(10)              # fenêtre cachée/minimisée
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.isActiveWindow():
+            self.thread.setPositionSleep(0.05)
+        else:
+            self.thread.setPositionSleep(0.5) 
 
     def actionButton(self):
         self.unitBouton.currentIndexChanged.connect(self.unit)
@@ -854,17 +875,19 @@ class ONEMOTORGUI(QWidget):
 
     def closeEvent(self, event):
         self.fini()
-        time.sleep(1)
+        #time.sleep(1)
         event.accept()
 
     def fini(self):
         self.thread.stopThread()
+        self.thread.wait(1000) 
         self.isWinOpen = False
         self.updateDB()
         self.threadEtat.stopThread()
+        self.threadEtat.wait(1000)
         if self.scanWidget.isWinOpen is True:
             self.scanWidget.close()
-        time.sleep(0.05)
+        #time.sleep(0.05)
 
 
 class REF1M(QWidget):
@@ -964,13 +987,20 @@ class PositionThread(QtCore.QThread):
         self.etat_old = ""
         self.Posi_old = 0
 
+    def GetPositionSleep(self):
+        return self.positionSleep
+    
+    def setPositionSleep(self, value):
+        self.positionSleep = value
+
     def run(self):
         while True:
             if self.stop is True:
                 break
             else:
                 Posi = (self.MOT.position())
-                time.sleep(self.positionSleep)
+                positionSleepVa = self.GetPositionSleep()
+                time.sleep(positionSleepVa)
                 try:
                     if self.Posi_old != Posi :
                         self.POS.emit(Posi)
@@ -983,7 +1013,7 @@ class PositionThread(QtCore.QThread):
 
     def stopThread(self):
         self.stop = True
-        time.sleep(0.1)
+        # time.sleep(0.1)
 
 
 class EtatThread(QtCore.QThread):
@@ -1015,7 +1045,7 @@ class EtatThread(QtCore.QThread):
 
     def stopThread(self):
         self.stop = True
-        time.sleep(0.1)
+        # time.sleep(0.1)
 
 
 class LogWindow(QDialog):
