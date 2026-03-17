@@ -38,7 +38,7 @@ class TirSalleJauneDummy:
     
     def __init__(self):
         self.isConnected = False
-        print("[DUMMY] TirSalleJaune DUMMY initialisé")
+        #print("[DUMMY] TirSalleJaune DUMMY initialisé")
     
     def tirConnect(self):
         print("[DUMMY] Connexion laser simulée")
@@ -132,7 +132,7 @@ class SCAN(QWidget):
         # Mode dummy
         dummyValue = self.conf.value('SHOTSERVER/modedummy', 'False')
         self.dummyMode = str(dummyValue).lower() in ('true', '1', 'yes')
-        
+        print(f"Mode Dummy: {self.dummyMode}")
         # Connexion ZMQ
         self.context = None
         self.sub_socket = None

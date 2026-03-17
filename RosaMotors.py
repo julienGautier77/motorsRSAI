@@ -307,8 +307,8 @@ class ROSAMOTOR(MAINMOTOR):
         self.update_progress(self.pourcent, "Création boutons JET...")
         self.jet = THREEMOTORGUI(
             IPVert='10.0.1.31', NoMotorVert=13, 
-            IPLat='10.0.1.31', NoMotorLat=11, 
-            IPFoc='10.0.1.31', NoMotorFoc=14,
+            IPLat='10.0.1.31', NoMotorLat=14, 
+            IPFoc='10.0.1.31', NoMotorFoc=11,
             nomWin='JET rosa', nomTilt='JET', nomFoc=''
         )
         self.jet_But = QPushButton('Jet')
@@ -330,16 +330,16 @@ class ROSAMOTOR(MAINMOTOR):
         self.jet2_But.setMinimumHeight(40)
         self.pourcent += 5
         self.update_progress(self.pourcent, "ini mot cam2...")
-        # CAM 2 (Compton)
-        self.cam2 = THREEMOTORGUI(
+        # Obturateur (Compton)
+        self.obt = THREEMOTORGUI(
             IPVert='10.0.1.30', NoMotorVert=12, 
             IPLat='10.0.1.30', NoMotorLat=13, 
             IPFoc='10.0.1.30', NoMotorFoc=14,
-            nomWin='Compton', nomTilt='CAM2', nomFoc=''
+            nomWin='Obtuateur', nomTilt='Obtu', nomFoc=''
         )
-        self.cam2_But = QPushButton('📷 Cam2')
-        self.cam2_But.clicked.connect(lambda: self.open_widget(self.cam2))
-        self.cam2_But.setMinimumHeight(40)
+        self.obt_But = QPushButton('📷 Obtu')
+        self.obt_But.clicked.connect(lambda: self.open_widget(self.obt))
+        self.obt_But.setMinimumHeight(40)
 
         # Disposition en grille 4x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
@@ -352,7 +352,7 @@ class ROSAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.jet_But, 2, 1)
         grid_layout.addWidget(self.cam_But, 2, 2)
         grid_layout.addWidget(self.jet2_But, 3, 0)
-        grid_layout.addWidget(self.cam2_But, 3, 1)
+        grid_layout.addWidget(self.obt_But, 3, 1)
         
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
