@@ -330,7 +330,17 @@ class ROSAMOTOR(MAINMOTOR):
         self.jet2_But.setMinimumHeight(40)
         self.pourcent += 5
         self.update_progress(self.pourcent, "ini mot cam2...")
-        # Obturateur (Compton)
+        # pinhole (Compton)
+        self.pinh = THREEMOTORGUI(
+            IPVert='10.0.3.31', NoMotorVert=6, 
+            IPLat='10.0.3.31', NoMotorLat=14, 
+            IPFoc='10.0.3.31', NoMotorFoc=2,
+            nomWin='Pinhole', nomTilt='Pinhole', nomFoc=''
+        )
+        self.pin_But = QPushButton('📷 Pinhole')
+        self.pin_But.clicked.connect(lambda: self.open_widget(self.pinh))
+        self.pin_But.setMinimumHeight(40)
+        
         self.obt = THREEMOTORGUI(
             IPVert='10.0.1.30', NoMotorVert=12, 
             IPLat='10.0.1.30', NoMotorLat=13, 
@@ -341,7 +351,7 @@ class ROSAMOTOR(MAINMOTOR):
         self.obt_But.clicked.connect(lambda: self.open_widget(self.obt))
         self.obt_But.setMinimumHeight(40)
 
-        # Disposition en grille 4x3
+               # Disposition en grille 4x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
         grid_layout.addWidget(self.P2TB_But, 0, 1)
         grid_layout.addWidget(self.P3TB_But, 0, 2)
@@ -353,7 +363,8 @@ class ROSAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.cam_But, 2, 2)
         grid_layout.addWidget(self.jet2_But, 3, 0)
         grid_layout.addWidget(self.obt_But, 3, 1)
-        
+        grid_layout.addWidget(self.pin_But, 3, 2)
+
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
         
