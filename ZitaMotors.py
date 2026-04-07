@@ -59,7 +59,7 @@ class ProgressScreen(QDialog):
         
         
         # Titre
-        title = QLabel("Initialisation DANA Motors Control")
+        title = QLabel("Initialisation Zita Motors Control")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title.setStyleSheet("font-size: 16pt; font-weight: bold; color: #4a9eff; margin: 10px;")
         layout.addWidget(title)
@@ -154,7 +154,7 @@ class ZITAMOTOR(MAINMOTOR):
         QApplication.processEvents()  # IMPORTANT : forcer l'affichage
         
         # Appeler super().__init__ 
-        super().__init__(chamber='Zita', parent=parent)
+        super().__init__(chamber='zita', parent=parent)
         
         # Connecter le signal APRÈS super().__init__
         self.updateBar_signal.connect(self.update_progress_bar)
