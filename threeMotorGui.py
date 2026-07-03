@@ -865,6 +865,7 @@ class THREEMOTORGUI(QWidget):
             self.butPosButt.setChecked(False)
             self.butNegButt.setStyleSheet("")
             self.butPosButt.setStyleSheet("")
+            self.addLog("Jog Focus", f"Position before mvt: {round(self._positionFocStep*self.unitChangeFoc,2)}{self.unitNameFoc}")
             self.addLog("Jog Focus", f"➕ {self.jogStep_2.value():.2f} {self.unitNameFoc}")
 
     def mMove(self):
@@ -883,6 +884,7 @@ class THREEMOTORGUI(QWidget):
             self.butPosButt.setChecked(False)
             self.butNegButt.setStyleSheet('')
             self.butPosButt.setStyleSheet('')
+            self.addLog("Jog Focus", f"Position before mvt: {round(self._positionFocStep*self.unitChangeFoc,2)}{self.unitNameFoc}")
             self.addLog("Jog Focus", f"➖ {self.jogStep_2.value():.2f} {self.unitNameFoc}")
 
     def gMove(self):
@@ -902,6 +904,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Lat", f"Position before mvt: {round(self._positionLatStep*self.unitChangeLat,2)}{self.unitNameTrans}")
                 self.addLog("Jog Lat", f"⬅️ {self.jogStep.value():.2f} {self.unitNameTrans}")
         else:
             if b + a > self.butePos[0]:
@@ -915,6 +918,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Lat", f"Position before mvt: {round(self._positionLatStep*self.unitChangeLat,2)}{self.unitNameTrans}")
                 self.addLog("Jog Lat", f"⬅️ {self.jogStep.value():.2f} {self.unitNameTrans}")
 
     def dMove(self):
@@ -934,6 +938,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Lat", f"Position before mvt: {round(self._positionLatStep*self.unitChangeLat,2)}{self.unitNameTrans}")
                 self.addLog("Jog Lat", f"➡️ {self.jogStep.value():.2f} {self.unitNameTrans}")
         else:
             if b - a < self.buteNeg[0]:
@@ -947,6 +952,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Lat", f"Position before mvt: {round(self._positionLatStep*self.unitChangeLat,2)}{self.unitNameTrans}")
                 self.addLog("Jog Lat", f"➡️ {self.jogStep.value():.2f} {self.unitNameTrans}")
 
     def hMove(self):
@@ -966,6 +972,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Vert", f"Position before mvt: {round(self._positionVertStep*self.unitChangeVert,2)}{self.unitNameTrans}")
                 self.addLog("Jog Vert", f"⬆️ {self.jogStep.value():.2f} {self.unitNameTrans}")
         else:
             if b - a < self.buteNeg[1]:
@@ -979,6 +986,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
                 self.butPosButt.setStyleSheet('')
+                self.addLog("Jog Vert", f"Position before mvt: {round(self._positionVertStep*self.unitChangeVert,2)}{self.unitNameTrans}")
                 self.addLog("Jog Vert", f"⬆️ {self.jogStep.value():.2f} {self.unitNameTrans}")
 
     def bMove(self):
@@ -998,6 +1006,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Vert", f"Position before mvt: {round(self._positionVertStep*self.unitChangeVert,2)} {self.unitNameTrans}")
                 self.addLog("Jog Vert", f"⬇️ {self.jogStep.value():.2f} {self.unitNameTrans}")
         else:
             if b + a > self.butePos[1]:
@@ -1011,6 +1020,7 @@ class THREEMOTORGUI(QWidget):
                 self.butPosButt.setStyleSheet('')
                 self.butNegButt.setChecked(False)
                 self.butNegButt.setStyleSheet('')
+                self.addLog("Jog Vert", f"Position before mvt: {round(self._positionVertStep*self.unitChangeVert,2) } {self.unitNameTrans}")
                 self.addLog("Jog Vert", f"⬇️ {self.jogStep.value():.2f} {self.unitNameTrans}")
 
     def ZeroLat(self):
@@ -1279,7 +1289,9 @@ class THREEMOTORGUI(QWidget):
             vref.append(int(self.refValueLatStep[nbRef-1]))
             vref.append(int(self.refValueVertStep[nbRef-1]))
             vref.append(int(self.refValueFocStep[nbRef-1]))
-            
+            self.addLog("Référence", f"📍 Position Vert avant Mvt {self._positionVertStep*self.unitChangeVert} { self.unitNameTrans}")
+            self.addLog("Référence", f"📍 Position Lat avant Mvt {self._positionLatStep*self.unitChangeLat} { self.unitNameTrans}")
+            self.addLog("Référence", f"📍 Position Foc avant Mvt {self._positionFocStep*self.unitChangeFoc} { self.unitNameFoc}")
             for i in range(0, 3):
                 if vref[i] < self.buteNeg[i]:
                     self.butNegButt.setChecked(True)
@@ -1295,6 +1307,7 @@ class THREEMOTORGUI(QWidget):
                     time.sleep(0.2)
                     self.MOT[i].move(vref[i])
                     unit = self.unitNameTrans if i < 2 else self.unitNameFoc
+
                     self.addLog("Référence", f"📍 Déplacement vers Ref {nbRef} (moteur {i}): {vref[i]} {unit}")
                     time.sleep(1)
                     self.butNegButt.setChecked(False)

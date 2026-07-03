@@ -640,6 +640,7 @@ class ONEMOTORGUI(QWidget):
             self.butNegButt.setStyleSheet("")
             self.butPosButt.setChecked(False)
             self.butPosButt.setStyleSheet("")
+            self.addLog("Move Abs", f"→ position before mvt {self._positionStep*self.unitChange}{self.unitName}")
             self.addLog("Move Abs", f"→ {self.MoveStep.value():.2f} {self.unitName}")
 
     def pMove(self):
@@ -658,6 +659,7 @@ class ONEMOTORGUI(QWidget):
             self.butPosButt.setChecked(False)
             self.butPosButt.setStyleSheet("")
             self.butNegButt.setStyleSheet("")
+            self.addLog("Jog", f"➕ position before mvt {self._positionStep*self.unitChange}{self.unitName}")
             self.addLog("Jog", f"➕ {self.jogStep.value():.2f} {self.unitName}")
 
     def mMove(self):
@@ -676,6 +678,7 @@ class ONEMOTORGUI(QWidget):
             self.butPosButt.setChecked(False)
             self.butNegButt.setStyleSheet("")
             self.butPosButt.setStyleSheet("")
+            self.addLog("Jog", f"➖ position before mvt {self._positionStep*self.unitChange}{self.unitName}")
             self.addLog("Jog", f"➖ {self.jogStep.value():.2f} {self.unitName}")
 
     def Zero(self):

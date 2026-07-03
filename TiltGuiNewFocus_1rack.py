@@ -318,10 +318,10 @@ class WIDGET4MOTEURS(QWidget):
         time.sleep(0.2)
         
         # Fermeture de la connexion
-        try:
-            self.rack.stopConnexion()
-        except:
-            pass
+        # try:
+        #     self.rack.stopConnexion()
+        # except:
+        #     pass
         self.isWinOpen = False 
         event.accept()
 

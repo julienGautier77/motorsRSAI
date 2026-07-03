@@ -374,7 +374,7 @@ class MAINMOTOR(QWidget):
         self.tree.header().hide()
         # Configuration pour permettre l'expansion automatique
         self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        self.tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        #self.tree.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         z = 0
 
         if self.chamber is not None:
@@ -406,14 +406,14 @@ class MAINMOTOR(QWidget):
 
         self.tree.itemClicked.connect(self.actionPush)
         self.tree.itemExpanded.connect(self.EXPAND)
-        self.tree.itemCollapsed.connect(self.EXPAND)
+        self.tree.itemCollapsed.connect(self.COLLAPS)
 
         # Ajuster la taille initiale
         self.adjustSize()
     
         # Définir une taille minimale et maximale raisonnable
         self.setMinimumWidth(400)
-    
+        self.setMaximumHeight(800)
         # Appeler EXPAND pour ajuster correctement
         #self.EXPAND()
 
@@ -451,69 +451,11 @@ class MAINMOTOR(QWidget):
                 self.motorCreated.append(self.motorWidget)
 
     def EXPAND(self):
-        """
-        Ajuste automatiquement la hauteur du widget en fonction du nombre d'items visibles
-        avec une limite maximale raisonnable marche moyen ...
-        BOF!!
-        """
-        # Attendre que le tree soit complètement mis à jour
-        QApplication.processEvents()
-        
-        # Compter les items visibles
-        count = 0
-        iterator = QTreeWidgetItemIterator(self.tree)
-        
-        while iterator.value():
-            item = iterator.value()
-            if item.parent():
-                # Item enfant : compter seulement si le parent est expandé
-                if item.parent().isExpanded():
-                    count += 1
-            else:
-                # Item racine : toujours compter
-                count += 1
-            iterator += 1
-        
-        # Calculer la hauteur réelle en mesurant les items
-        totalH = 0
-        iterator2 = QTreeWidgetItemIterator(self.tree)
-        while iterator2.value():
-            item = iterator2.value()
-            if not item.parent() or (item.parent() and item.parent().isExpanded()):
-                rect = self.tree.visualItemRect(item)
-                if rect.height() > 0:
-                    totalH += rect.height()
-            iterator2 += 1
-        
-        # Si la mesure échoue, utiliser une hauteur fixe par item
-        if totalH < count * 20:  # Sécurité
-            rowH = 30  # Hauteur réaliste par ligne
-            totalH = count * rowH
-        
-        # Ajouter une petite marge
-        totalH += 10
-        # Définir des limites raisonnables
-        MAX_TREE_HEIGHT = 600  # Hauteur maximale du tree
-        EXTRA_SPACE = 15  # Espace pour les autres widgets
-        # Calculer la hauteur idéale du tree (basée sur le contenu réel)
-        idealTreeHeight = min(totalH, MAX_TREE_HEIGHT)
-        # Hauteur totale de la fenêtre
-        newHeight = idealTreeHeight + EXTRA_SPACE
-        # Ajuster la hauteur du tree pour correspondre exactement au contenu
-        self.tree.setFixedHeight(idealTreeHeight)
-        # Si on atteint la hauteur max, activer le scroll
-        if totalH > MAX_TREE_HEIGHT:
-            self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
-        else:
-            self.tree.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
-        
-         # Redimensionner la fenêtre
-        currentWidth = self.width()
-        self.resize(max(currentWidth, 400), newHeight)
-        # self.updateGeometry()
-        # Debug pour voir ce qui se passe
-        #print(f"📊 Items visibles: {count}, Hauteur calculée: {totalH}px, Hauteur tree: {idealTreeHeight}px, Total fenêtre: {newHeight}px")
-
+        self.setFixedHeight(800)
+    
+    def COLLAPS(self):
+        self.setFixedHeight(600)
+    
     def actionButton(self):
         self.upRSAI.clicked.connect(self.updateFromRsai)
   

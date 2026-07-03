@@ -29,7 +29,11 @@ except ImportError:
     print("⚠️ Widgets spéciaux non disponibles")
     THREEMOTORGUI = None
     TILTMOTORGUI = None
-
+try :
+    from TiltGuiNewFocus_1rack import WIDGET4MOTEURS
+except ImportError:
+    print('error new Focus')
+    WIDGET4MOTEURS = None 
 
 class ProgressScreen(QDialog):
     """
@@ -230,9 +234,9 @@ class ROSAMOTOR(MAINMOTOR):
             IPVert='10.0.1.31', NoMotorVert=12, 
             IPLat='10.0.1.31', NoMotorLat=8,
             IPFoc='10.0.1.31', NoMotorFoc=10,
-            nomWin='Cam Focal Spot', nomTilt='CAM FS', nomFoc=''
+            nomWin='Cam Focal Spot P1 ', nomTilt='CAM FS P1 ', nomFoc=''
         )
-        self.cam_But = QPushButton('📷 CAM')
+        self.cam_But = QPushButton('📷 CAM P1')
         self.cam_But.clicked.connect(lambda: self.open_widget(self.camWidget))
         self.cam_But.setMinimumHeight(40)
 
@@ -285,7 +289,13 @@ class ROSAMOTOR(MAINMOTOR):
         self.P2Mir_But.setEnabled(True)
         self.P2Mir_But.setMinimumHeight(40)
         self.pourcent += 5
+        self.P2M = TILTMOTORGUI(
+            '10.0.1.30', 3, '10.0.1.30', 4,
+            nomWin='P2 mirror', nomTilt='P2 M'
+        )
+        self.P1Mir_But.clicked.connect(lambda: self.open_widget(self.P2M))
         self.update_progress(self.pourcent, "ini mot Mirrors P2...")
+
         # P3 Mirror (Activé pour ROSA)
         self.P3Mir_But = QPushButton('🪞 P3 Mir')
         self.P3Mir_But.setEnabled(True)
@@ -295,7 +305,7 @@ class ROSAMOTOR(MAINMOTOR):
         self.pourcent += 5
         self.update_progress(self.pourcent, "Création bouton OAP...")
         self.P1OPA = TILTMOTORGUI(
-            '10.0.1.31', 2, '10.0.1.31', 1,
+            '10.0.1.31', 1, '10.0.1.31', 2,
             nomWin='P1 OPA', nomTilt='P1 OPA'
         )
         self.P1OAP_But = QPushButton('⚫ P1 OAP')
@@ -307,8 +317,8 @@ class ROSAMOTOR(MAINMOTOR):
         self.update_progress(self.pourcent, "Création boutons JET...")
         self.jet = THREEMOTORGUI(
             IPVert='10.0.1.31', NoMotorVert=13, 
-            IPLat='10.0.1.31', NoMotorLat=14, 
-            IPFoc='10.0.1.31', NoMotorFoc=11,
+            IPLat='10.0.1.31', NoMotorLat=11, 
+            IPFoc='10.0.1.31', NoMotorFoc=14,
             nomWin='JET rosa', nomTilt='JET', nomFoc=''
         )
         self.jet_But = QPushButton('Jet')
@@ -317,39 +327,57 @@ class ROSAMOTOR(MAINMOTOR):
         self.jet_But.clicked.connect(lambda: self.open_widget(self.jet))
         self.jet_But.setMinimumHeight(40)
         self.pourcent += 5
-        self.update_progress(self.pourcent, "Init motors JET2...")
-        # JET 2
-        self.jet2 = THREEMOTORGUI(
-            IPVert='10.0.3.31', NoMotorVert=1, 
-            IPLat='10.0.3.31', NoMotorLat=5, 
-            IPFoc='10.0.3.31', NoMotorFoc=11,
-            nomWin='jet 2', nomTilt='JET2', nomFoc=''
+        self.update_progress(self.pourcent, "Init motors cam2...")
+
+        # Cam P2 
+        self.cam2_But = QPushButton('cam2')
+        self.cam2_But.setIconSize(QSize(20, 20))
+        self.cam2 = THREEMOTORGUI(
+            IPVert='10.0.1.30', NoMotorVert=11, 
+            IPLat='10.0.1.30', NoMotorLat=10, 
+            IPFoc='10.0.1.30', NoMotorFoc=7,
+            nomWin='Cam P2', nomTilt='CAM P2 ', nomFoc=''
         )
-        self.jet2_But = QPushButton('🎯 Jet 2')
-        self.jet2_But.clicked.connect(lambda: self.open_widget(self.jet2))
-        self.jet2_But.setMinimumHeight(40)
+        self.cam2_But.clicked.connect(lambda: self.open_widget(self.cam2))
+        self.cam2_But.setMinimumHeight(40)
         self.pourcent += 5
-        self.update_progress(self.pourcent, "ini mot cam2...")
-        # pinhole (Compton)
-        self.pinh = THREEMOTORGUI(
-            IPVert='10.0.3.31', NoMotorVert=6, 
-            IPLat='10.0.3.31', NoMotorLat=14, 
-            IPFoc='10.0.3.31', NoMotorFoc=2,
-            nomWin='Pinhole', nomTilt='Pinhole', nomFoc=''
+        self.update_progress(self.pourcent, "Init motors cam Prism...")
+
+        # Cam Prism
+        self.camPrism_But = QPushButton('camPrism')
+        self.camPrism_But.setIconSize(QSize(20, 20))
+        self.camPrism = THREEMOTORGUI(
+            IPVert='10.0.6.30', NoMotorVert=4, 
+            IPLat='10.0.6.30', NoMotorLat=1, 
+            IPFoc='10.0.6.30', NoMotorFoc=3,
+            nomWin='Cam Prism', nomTilt='CAM P Prism ', nomFoc=''
         )
-        self.pin_But = QPushButton('📷 Pinhole')
-        self.pin_But.clicked.connect(lambda: self.open_widget(self.pinh))
-        self.pin_But.setMinimumHeight(40)
+        self.camPrism_But.clicked.connect(lambda: self.open_widget(self.camPrism))
+        self.camPrism_But.setMinimumHeight(40)
+        self.pourcent += 5
+        self.update_progress(self.pourcent, "Init motors ......")
         
-        self.obt = THREEMOTORGUI(
-            IPVert='10.0.1.30', NoMotorVert=12, 
-            IPLat='10.0.1.30', NoMotorLat=13, 
-            IPFoc='10.0.1.30', NoMotorFoc=14,
-            nomWin='Obtuateur', nomTilt='Obtu', nomFoc=''
-        )
-        self.obt_But = QPushButton('📷 Obtu')
-        self.obt_But.clicked.connect(lambda: self.open_widget(self.obt))
-        self.obt_But.setMinimumHeight(40)
+        # new Focus
+        self.newFocus_But = QPushButton('NewFocus')
+        self.newFocus_But.setIconSize(QSize(20, 20))
+        self.newFocus =  WIDGET4MOTEURS(
+        IP='10.0.2.60',
+        host=0,
+        motor1='1',  # Moteur latéral tilt 1
+        motor2='2',  # Moteur vertical tilt 1
+        motor3='4',  # Moteur latéral tilt 2
+        motor4='3',  # Moteur vertical tilt 2
+        nomWin='4 Moteurs NewFocus P2 ',
+        nomTilt1='Tilt Spherique P2',
+        nomTilt2='Tilt Miror P2',
+        jogValue=100,
+        invLat1=False,
+        invVert1=False,
+        invLat2=False,
+        invVert2=False
+    )
+        self.newFocus_But.clicked.connect(lambda: self.open_widget(self.newFocus))
+        self.newFocus_But.setMinimumHeight(40)
 
                # Disposition en grille 4x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
@@ -361,9 +389,9 @@ class ROSAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.P1OAP_But, 2, 0)
         grid_layout.addWidget(self.jet_But, 2, 1)
         grid_layout.addWidget(self.cam_But, 2, 2)
-        grid_layout.addWidget(self.jet2_But, 3, 0)
-        grid_layout.addWidget(self.obt_But, 3, 1)
-        grid_layout.addWidget(self.pin_But, 3, 2)
+        grid_layout.addWidget(self.cam2_But, 3, 0)
+        grid_layout.addWidget(self.camPrism_But, 3, 1)
+        grid_layout.addWidget(self.newFocus_But, 3, 2)
 
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
@@ -575,7 +603,7 @@ class ROSAMOTOR(MAINMOTOR):
         if hasattr(self, 'thread'):
             self.thread.stop()
             self.thread.wait(2000)
-        
+        self.newFocus.rack.stopConnexion()
         # Appeler le closeEvent du parent
         super().closeEvent(event)
 
