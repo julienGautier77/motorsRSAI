@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QGroupBox, QToolButton
 from PyQt6.QtGui import QIcon
 import sys
 import time
+import json
 import qdarkstyle
 import numpy as np
 import pathlib
@@ -143,7 +144,7 @@ class SCAN(QWidget):
         
         try:
             self.name = self.MOT.name
-            self.stepmotor = 1 / self.MOT.getStepValue()
+            self.stepmotor = self.MOT.getStepValue()
             self.setWindowTitle(
                 f'Scan : {self.MOT.getEquipementName()} ({self.MOT.IpAddress}) '
                 f'[M{self.MOT.NoMotor}] {self.MOT.name}'
@@ -251,6 +252,12 @@ class SCAN(QWidget):
         self.dummyCheckbox = QCheckBox("Mode Dummy")
         self.dummyCheckbox.setChecked(self.dummyMode)
         self.dummyCheckbox.setStyleSheet("color: orange; font: 9pt;")
+        self.dummyCheckbox.setToolTip(
+            "Coché : ne déclenche PAS le laser (tir.Tir()/multi_shot() "
+            "non appelés). Le programme attend simplement les tirs "
+            "externes (simulés ou réels) via le shoot server ZMQ.\n"
+            "Décoché : déclenchement réel via tir.Tir()/multi_shot()."
+        )
         titleLayout.addWidget(self.dummyCheckbox)
         
         titleGroup.setLayout(titleLayout)
@@ -364,7 +371,7 @@ class SCAN(QWidget):
         self.val_step = QDoubleSpinBox()
         self.val_step.setMaximum(100000)
         self.val_step.setMinimum(-100000)
-        self.val_step.setDecimals(3)
+        self.val_step.setDecimals(2)
         self.val_step.setStyleSheet("padding: 5px;")
         scanLayout.addWidget(self.val_step, 0, 3)
         
@@ -373,7 +380,7 @@ class SCAN(QWidget):
         self.val_ini = QDoubleSpinBox()
         self.val_ini.setMaximum(100000)
         self.val_ini.setMinimum(-100000)
-        self.val_ini.setDecimals(3)
+        self.val_ini.setDecimals(2)
         self.val_ini.setStyleSheet("padding: 5px;")
         scanLayout.addWidget(self.val_ini, 1, 1)
         
@@ -381,7 +388,7 @@ class SCAN(QWidget):
         self.val_fin = QDoubleSpinBox()
         self.val_fin.setMaximum(100000)
         self.val_fin.setMinimum(-100000)
-        self.val_fin.setDecimals(3)
+        self.val_fin.setDecimals(2)
         self.val_fin.setValue(100)
         self.val_fin.setStyleSheet("padding: 5px;")
         scanLayout.addWidget(self.val_fin, 1, 3)
@@ -489,17 +496,34 @@ class SCAN(QWidget):
         self.progressBar.setValue(total - remaining)
 
     def onScanFinished(self):
+        error = self.threadScan.error
+        wasStopped = self.threadScan.stop
+
         self.stopScan()
-        self.val_nbStepRemain.setText('Terminé')
-        self.infoText.setStyleSheet("color: #00ff00; font: bold 9pt;")
+
+        if wasStopped and not error:
+            self.val_nbStepRemain.setText('Arrêté')
+            self.infoText.setStyleSheet("color: #888; font: 9pt;")
+        elif error:
+            self.val_nbStepRemain.setText('Erreur')
+            self.infoText.setStyleSheet("color: #ff6b6b; font: bold 9pt;")
+        else:
+            self.val_nbStepRemain.setText('Terminé')
+            self.infoText.setStyleSheet("color: #00ff00; font: bold 9pt;")
 
     def stopScan(self):
         self.threadScan.stop = True
         self.MOT.stopMotor()
         
-        tir = self.getTirModule()
-        if hasattr(tir, 'stopTir'):
-            tir.stopTir()
+        # Le déclenchement étant externe pour l'instant, stopTir() n'est
+        # pas indispensable ; on l'appelle si possible mais on ne casse
+        # rien si le module réel n'est pas utilisable.
+        try:
+            tir = self.getTirModule()
+            if hasattr(tir, 'stopTir'):
+                tir.stopTir()
+        except Exception as e:
+            print(f"stopTir() indisponible: {e}")
         
         self.setControlsEnabled(True)
         self.but_start.setEnabled(True)
@@ -600,6 +624,7 @@ class ThreadScan(QtCore.QThread):
         self.stop = False
         self.shots_received = 0
         self.shots_needed = 0
+        self.error = None  # None = OK, sinon message d'erreur qui a interrompu le scan
 
     def wait_position(self, target_pos, precision=5, timeout=60):
         unit = self.parent.unitChange
@@ -626,21 +651,38 @@ class ThreadScan(QtCore.QThread):
         return False
 
     def trigger_shots(self, nb_shots, freq_index):
+        freq_map = {0: '0.1', 1: '0.2', 2: '0.5', 3: '1.0'}
+
+        if self.parent.dummyMode:
+            # tir.Tir() / tir.multi_shot() indisponibles pour l'instant :
+            # on ne déclenche rien nous-mêmes. Le(s) tir(s) sont
+            # déclenchés de façon externe (manuellement ou simulés sur
+            # le shoot server) et détectés via les messages ZMQ "SHOOT"
+            # dans wait_for_shots().
+            if nb_shots == 1:
+                self.info.emit(f"⏳ [DUMMY] Prêt : en attente du tir externe ")
+            else:
+                self.info.emit(
+                    f"⏳ [DUMMY] Prêt : en attente de {nb_shots} tirs externes "
+                    f"@ {freq_map.get(freq_index, '?')} Hz..."
+                )
+            print(f"[DUMMY] En attente de {nb_shots} tir(s) externe(s), pas de déclenchement local")
+            return True
+
+        # Mode réel : on déclenche vraiment le laser
         tir = self.parent.getTirModule()
-        
         try:
             if nb_shots == 1:
                 self.info.emit("🎯 Tir unique...")
                 result = tir.Tir()
                 print(f"Tir unique déclenché: {result}")
             else:
-                freq_map = {0: '0.1', 1: '0.2', 2: '0.5', 3: '1.0'}
                 self.info.emit(f"🎯 {nb_shots} tirs @ {freq_map[freq_index]} Hz...")
                 result = tir.multi_shot(freq_index, nb_shots)
                 print(f"Multi-shot: {nb_shots} @ freq={freq_index}, result={result}")
-            
+
             return result is not None
-            
+
         except Exception as e:
             self.info.emit(f"❌ Erreur tir: {e}")
             print(f"Erreur trigger_shots: {e}")
@@ -649,58 +691,92 @@ class ThreadScan(QtCore.QThread):
             return False
 
     def wait_for_shots(self, nb_shots, freq_index, timeout=300):
-        # Mode dummy sans ZMQ
-        if self.parent.dummyMode and not self.parent.zmq_connected:
-            freq_map = {0: 0.1, 1: 0.2, 2: 0.5, 3: 1.0}
-            freq_hz = freq_map.get(freq_index, 0.1)
-            
-            for i in range(nb_shots):
-                if self.stop:
-                    return False
-                time.sleep(1.0 / freq_hz)
-                self.info.emit(f"[DUMMY] Tir {i+1}/{nb_shots}")
-            
-            return True
-        
+        # Pas de serveur ZMQ du tout -> simulation complète (dummy pur,
+        # utile si vous testez sans aucun shoot server qui tourne).
         if not self.parent.zmq_connected:
+            if self.parent.dummyMode:
+                freq_map = {0: 0.1, 1: 0.2, 2: 0.5, 3: 1.0}
+                freq_hz = freq_map.get(freq_index, 0.1)
+
+                for i in range(nb_shots):
+                    if self.stop:
+                        return False
+                    time.sleep(1.0 / freq_hz)
+                    self.info.emit(f"[DUMMY] Tir {i+1}/{nb_shots}")
+
+                return True
+
             self.info.emit("❌ Non connecté au serveur")
             return False
-        
+
+        # ZMQ connecté : on écoute TOUJOURS les vrais messages du shoot
+        # server, que le mode dummy soit actif ou non. En mode dummy,
+        # seul trigger_shots() évite d'appeler le laser réel ; le
+        # comptage des tirs, lui, vient du serveur (que vous simulez
+        # de votre côté si besoin).
         self.shots_received = 0
         self.shots_needed = nb_shots
-        
+
         freq_map = {0: 0.1, 1: 0.2, 2: 0.5, 3: 1.0}
         freq_hz = freq_map.get(freq_index, 0.1)
         expected_duration = nb_shots / freq_hz
         adaptive_timeout = max(timeout, expected_duration * 2 + 30)
-        
-        self.info.emit(f"⏳ Attente {nb_shots} tir(s)...")
+
+        self.info.emit(f"⏳ Attente {nb_shots} tir(s)... à la position {self.parent.MOT.position()*self.parent.unitChange:.2f} {self.parent.unitName}")
         start_time = time.time()
-        
+
+        poller = zmq.Poller()
+        poller.register(self.parent.sub_socket, zmq.POLLIN)
+
         try:
             while self.shots_received < nb_shots and not self.stop:
                 elapsed = time.time() - start_time
                 if elapsed > adaptive_timeout:
                     self.info.emit("⚠️ Timeout tirs!")
                     return False
-                
+
+                socks = dict(poller.poll(timeout=200))  # ms
+                if self.parent.sub_socket not in socks:
+                    continue
+
                 try:
-                    topic = self.parent.sub_socket.recv_string()
-                    event = self.parent.sub_socket.recv_json()
-                    
-                    if topic == "SHOOT":
-                        self.shots_received += 1
-                        shoot_number = event.get('number', '?')
-                        self.info.emit(f"💥 Tir {self.shots_received}/{nb_shots} (#{shoot_number})")
-                        print(f"Tir reçu: {self.shots_received}/{nb_shots} (#{shoot_number})")
-                        
+                    # recv_multipart() est atomique : on ne risque plus
+                    # de désynchroniser topic/payload si le timeout tombe
+                    # entre les deux frames (ce qui causait le blocage
+                    # après 1 ou 2 tirs).
+                    parts = self.parent.sub_socket.recv_multipart()
                 except Exception as e:
                     err_str = str(e).lower()
                     if "temporarily unavailable" not in err_str and "temporairement non disponible" not in err_str:
                         print(f"Erreur recv ZMQ: {e}")
-            
+                    continue
+
+                topic = None
+                event = {}
+
+                if len(parts) >= 2:
+                    topic = parts[0].decode('utf-8', errors='ignore')
+                    try:
+                        event = json.loads(parts[1])
+                    except Exception:
+                        event = {}
+                elif len(parts) == 1:
+                    # Message envoyé en un seul frame, ex: "SHOOT {...}"
+                    raw = parts[0].decode('utf-8', errors='ignore')
+                    topic, _, payload = raw.partition(' ')
+                    try:
+                        event = json.loads(payload) if payload else {}
+                    except Exception:
+                        event = {}
+
+                if topic == "SHOOT":
+                    self.shots_received += 1
+                    shoot_number = event.get('number', '?')
+                    self.info.emit(f"💥 Tir {self.shots_received}/{nb_shots} (#{shoot_number})")
+                    print(f"Tir reçu: {self.shots_received}/{nb_shots} (#{shoot_number})")
+
             return self.shots_received >= nb_shots
-            
+
         except Exception as e:
             self.info.emit(f"❌ Erreur ZMQ: {e}")
             print(f"Erreur ZMQ: {e}")
@@ -709,6 +785,7 @@ class ThreadScan(QtCore.QThread):
     def run(self):
         print('=== Démarrage séquence scan ===')
         self.stop = False
+        self.error = None
         
         self.info.emit(f'▶ Scan démarré à {time.strftime("%H:%M:%S")}')
         t_start = time.time()
@@ -743,19 +820,22 @@ class ThreadScan(QtCore.QThread):
             
             if not self.wait_position(pos, precision=5, timeout=60):
                 if not self.stop:
-                    self.info.emit("❌ Position non atteinte")
+                    self.error = f"Position non atteinte (position {i+1}/{nb_positions})"
+                    self.info.emit(f"❌ {self.error}")
                 break
             
             time.sleep(0.1)
             
             if not self.trigger_shots(nb_tirs, freq_index):
                 if not self.stop:
-                    self.info.emit("❌ Échec déclenchement")
+                    self.error = f"Échec déclenchement (position {i+1}/{nb_positions})"
+                    self.info.emit(f"❌ {self.error}")
                 break
             
             if not self.wait_for_shots(nb_tirs, freq_index):
                 if not self.stop:
-                    self.info.emit("❌ Tirs non reçus")
+                    self.error = f"Tirs non reçus (position {i+1}/{nb_positions})"
+                    self.info.emit(f"❌ {self.error}")
                 break
             
             shots_done += nb_tirs
@@ -767,6 +847,8 @@ class ThreadScan(QtCore.QThread):
         duration = (time.time() - t_start) / 60
         if self.stop:
             self.info.emit(f'⏹ Interrompu ({duration:.1f} min)')
+        elif self.error:
+            self.info.emit(f'⚠️ Scan arrêté : {self.error} ({duration:.1f} min)')
         else:
             self.info.emit(f'✅ Terminé en {duration:.1f} min')
             self.nbRemain.emit(0, total_shots)

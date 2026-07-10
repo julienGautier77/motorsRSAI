@@ -591,7 +591,7 @@ class ONEMOTORGUI(QWidget):
             fene.show()
             fene.isWinOpen = True
             if fene == self.scanWidget:
-                fene.startTrigThread()
+                fene.connect_zmq()
         else:
             fene.raise_()
             fene.showNormal()
@@ -1417,7 +1417,7 @@ class ConfigMotorWidget(QWidget):
 
 if __name__ == '__main__':
     appli = QApplication(sys.argv)
-    mot1 = ONEMOTORGUI(IpAdress="10.0.1.30", NoMotor=12, showRef=False, unit=1, jogValue=100)
+    mot1 = ONEMOTORGUI(IpAdress="10.0.1.31", NoMotor=11, showRef=False, unit=1, jogValue=100)
     mot1.show()
     mot1.startThread2()
     appli.exec_()
