@@ -1151,6 +1151,10 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Lat.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
         positionConnue_Lat = 0
+        if positionConnue_Lat == 0 and (self.etatLat == 'ok' or self.etatLat == '?'):
+            self.enPosition_Lat.setText('✅')
+            self.enPosition_Lat.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
+
         precis = 5
         if (self.etatLat == 'ok' or self.etatLat == '?'):
             for nbRefInt in range(1, 7):
@@ -1160,10 +1164,7 @@ class THREEMOTORGUI(QWidget):
                         self.enPosition_Lat.setStyleSheet('font: bold 9pt; color: #4a9eff; background-color: #2d2d2d; border: 1px solid #4a9eff;')
                         positionConnue_Lat = 1
         
-        if positionConnue_Lat == 0 and (self.etatLat == 'ok' or self.etatLat == '?'):
-            self.enPosition_Lat.setText('✅')
-            self.enPosition_Lat.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
-
+        
     @pyqtSlot(float)
     def PositionVert(self, Posi):
         a = float(Posi)
@@ -1196,6 +1197,9 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Vert.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
         positionConnue_Vert = 0
+        if positionConnue_Vert == 0 and (self.etatVert == 'ok' or self.etatVert == '?'):
+            self.enPosition_Vert.setText('✅')
+            self.enPosition_Vert.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
         precis = 5
         if (self.etatVert == 'ok' or self.etatVert == '?'):
             for nbRefInt in range(1, 7):
@@ -1205,9 +1209,7 @@ class THREEMOTORGUI(QWidget):
                         self.enPosition_Vert.setStyleSheet('font: bold 9pt; color: #4a9eff; background-color: #2d2d2d; border: 1px solid #4a9eff;')
                         positionConnue_Vert = 1
         
-        if positionConnue_Vert == 0 and (self.etatVert == 'ok' or self.etatVert == '?'):
-            self.enPosition_Vert.setText('✅')
-            self.enPosition_Vert.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
+        
 
     @pyqtSlot(float)
     def PositionFoc(self, Posi):
@@ -1241,6 +1243,9 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Foc.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
         positionConnue_Foc = 0
+        if positionConnue_Foc == 0 and (self.etatFoc == 'ok' or self.etatFoc == '?'):
+            self.enPosition_Foc.setText('✅')
+            self.enPosition_Foc.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
         precis = 5
         if (self.etatFoc == 'ok' or self.etatFoc == '?'):
             for nbRefInt in range(1, 7):
@@ -1250,9 +1255,7 @@ class THREEMOTORGUI(QWidget):
                         self.enPosition_Foc.setStyleSheet('font: bold 9pt; color: #4a9eff; background-color: #2d2d2d; border: 1px solid #4a9eff;')
                         positionConnue_Foc = 1
         
-        if positionConnue_Foc == 0 and (self.etatFoc == 'ok' or self.etatFoc == '?'):
-            self.enPosition_Foc.setText('✅')
-            self.enPosition_Foc.setStyleSheet('font: bold 9pt; color: #00ff00; background-color: #2d2d2d; border: 1px solid #555;')
+        
 
     def take(self):
         sender = QtCore.QObject.sender(self)
@@ -1309,7 +1312,7 @@ class THREEMOTORGUI(QWidget):
                     unit = self.unitNameTrans if i < 2 else self.unitNameFoc
 
                     self.addLog("Référence", f"📍 Déplacement vers Ref {nbRef} (moteur {i}): {vref[i]} {unit}")
-                    time.sleep(1)
+                    time.sleep(0.2)
                     self.butNegButt.setChecked(False)
                     self.butPosButt.setChecked(False)
                     self.butNegButt.setStyleSheet('')
