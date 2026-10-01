@@ -154,7 +154,7 @@ class DANAMOTOR(MAINMOTOR):
         QApplication.processEvents()  # IMPORTANT : forcer l'affichage
         
         # Appeler super().__init__ 
-        super().__init__(chamber='dana', parent=parent)
+        super().__init__(chamber=None, parent=parent)
         
         # Connecter le signal APRÈS super().__init__
         self.updateBar_signal.connect(self.update_progress_bar)
@@ -229,9 +229,9 @@ class DANAMOTOR(MAINMOTOR):
         self.pourcent += 5
         self.update_progress(self.pourcent, "Création motors JET...")
         self.jet = THREEMOTORGUI(
-            IPVert='10.0.6.30', NoMotorVert=7, 
-            IPLat='10.0.6.30', NoMotorLat=13,
-            IPFoc='10.0.6.30', NoMotorFoc=12,
+            IPVert='10.0.6.31', NoMotorVert=6, 
+            IPLat='10.0.6.31', NoMotorLat=7,
+            IPFoc='10.0.6.31', NoMotorFoc=8,
             nomWin='DANA JET', nomTilt='JET1', nomFoc='Jet Foc'
         )
         self.jet_But = QPushButton('JET')
@@ -244,9 +244,9 @@ class DANAMOTOR(MAINMOTOR):
         self.pourcent += 15
         self.update_progress(self.pourcent, "Création motors CAM...")
         self.camWidget = THREEMOTORGUI(
-            IPVert='10.0.6.30', NoMotorVert=5, 
-            IPLat='10.0.6.31', NoMotorLat=13,
-            IPFoc='10.0.6.30', NoMotorFoc=9,
+            IPVert='10.0.6.31', NoMotorVert=13, 
+            IPLat='10.0.6.31', NoMotorLat=11,
+            IPFoc='10.0.6.31', NoMotorFoc=12,
             nomWin='Focal Spot DANA', nomTilt='CAM FS', nomFoc=''
         )
         self.cam_But = QPushButton('📷 FSpot')
@@ -284,8 +284,8 @@ class DANAMOTOR(MAINMOTOR):
         self.pourcent += 5
         self.update_progress(self.pourcent, "Création  Mirrors P1 ...")
         self.P1M = TILTMOTORGUI(
-            IPLat="10.0.6.30", NoMotorLat=11,
-            IPVert="10.0.6.30", NoMotorVert=3,
+            IPLat="10.0.3.31", NoMotorLat=12,
+            IPVert="10.0.3.31", NoMotorVert=11,
             nomWin='P1 Mirror', background=''
         )
         self.P1Mir_But = QPushButton('🪞 P1 Mir')
@@ -307,13 +307,14 @@ class DANAMOTOR(MAINMOTOR):
         self.P3Mir_But = QPushButton('🪞 P3 Mir')
         self.P3Mir_But.clicked.connect(lambda: self.open_widget(self.P3M))
         self.P3Mir_But.setMinimumHeight(40)
+        self.P3Mir_But.setEnabled(False)
 
         # P1 OAP
         self.pourcent += 1
         self.update_progress(self.pourcent, "Création bouton OAP...")
         self.P1OPA = TILTMOTORGUI(
-            IPVert='10.0.6.31', NoMotorVert=9,
-            IPLat='10.0.6.31', NoMotorLat=10,
+            IPVert='10.0.6.31', NoMotorVert=10,
+            IPLat='10.0.6.31', NoMotorLat=9,
             nomWin='P1 Spherique', nomTilt='P1 Sphe'
         )
         self.P1OAP_But = QPushButton('⚫ P1 OAP')
@@ -321,24 +322,22 @@ class DANAMOTOR(MAINMOTOR):
         self.P1OAP_But.setMinimumHeight(40)
 
         self.cible = THREEMOTORGUI(
-            IPVert='10.0.6.30', NoMotorVert=10, 
-            IPLat='10.0.6.31', NoMotorLat=5,
-            IPFoc='10.0.6.30', NoMotorFoc=1,
+            IPVert='10.0.3.31', NoMotorVert=6, 
+            IPLat='10.0.3.31', NoMotorLat=5,
+            IPFoc='10.0.3.31', NoMotorFoc=7,
             nomWin='Porte Lame', nomTilt='Lame', nomFoc='Foc Lame'
         )
         self.cible_But = QPushButton('Lame')
         self.cible_But.clicked.connect(lambda: self.open_widget(self.cible))
         self.cible_But.setMinimumHeight(40)
 
-        self.periscope = THREEMOTORGUI(
-            IPVert='10.0.6.31', NoMotorVert=6, 
-            IPLat='10.0.6.31', NoMotorLat=12,
-            IPFoc='10.0.6.30', NoMotorFoc=2,
-            nomWin='Periscope', nomTilt='Periscope', nomFoc='Foc periscope'
-        )
-        self.periscope_But = QPushButton('Pscope')
-        self.periscope_But.clicked.connect(lambda: self.open_widget(self.periscope))
-        self.periscope_But.setMinimumHeight(40)
+        self.iris = ONEMOTORGUI(
+            IpAdress='10.0.3.31', NoMotor=4, 
+            
+            nomWin='Iris')
+        self.iris_But = QPushButton('Iris')
+        self.iris_But.clicked.connect(lambda: self.open_widget(self.iris))
+        self.iris_But.setMinimumHeight(40)
 
         # Disposition en grille 3x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
@@ -351,7 +350,7 @@ class DANAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.jet_But, 2, 1)
         grid_layout.addWidget(self.cam_But, 2, 2)
         grid_layout.addWidget(self.cible_But, 3, 0)
-        grid_layout.addWidget(self.periscope_But, 3, 1)
+        grid_layout.addWidget(self.iris_But, 3, 1)
         
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
@@ -365,8 +364,8 @@ class DANAMOTOR(MAINMOTOR):
         
         # Créer le widget moteur Focal Spot (caché)
         self.motFS = ONEMOTORGUI(
-            IpAdress="10.0.6.31", 
-            NoMotor=14, 
+            IpAdress="10.0.3.31", 
+            NoMotor=1, 
             showRef=False, 
             unit=1, 
             jogValue=100, 
