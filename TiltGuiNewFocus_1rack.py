@@ -357,15 +357,15 @@ if __name__ == '__main__':
     
     # Configuration pour 4 moteurs sur un rack NewFocus
     widget = WIDGET4MOTEURS(
-        IP='10.0.2.60',
+        IP='10.0.6.15',
         host=0,
         motor1='1',  # Moteur latéral tilt 1
         motor2='2',  # Moteur vertical tilt 1
         motor3='4',  # Moteur latéral tilt 2
         motor4='3',  # Moteur vertical tilt 2
         nomWin='4 Moteurs NewFocus P2 ',
-        nomTilt1='Tilt Spherique P2',
-        nomTilt2='Tilt Miroir P2',
+        nomTilt1='PP Foc',
+        nomTilt2='RIEN',
         jogValue=100,
         invLat1=False,
         invVert1=False,

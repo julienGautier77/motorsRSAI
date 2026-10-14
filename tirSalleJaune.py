@@ -123,6 +123,7 @@ class SalleJauneConnect(QWidget):
         self.isConnected = False 
         self.testConnection = TESTCONNECTION()
         self.testConnection.signalConnection.connect(self.diconnectedSig)
+        self.shootPossible = True
 
     def setup(self):
 
@@ -217,13 +218,16 @@ class SalleJauneConnect(QWidget):
     
     def shoot(self):
         if isConnected == 1:
-            a = Tir()
-            print("tir :", a)
-            if a == True:
-                self.isConnected  = True
-            else: 
-                a = "probleme tir"
-                print("Probleme tir")
+            if self.shootPossible == True:
+                a = Tir()
+                print("tir :", a)
+                if a == True:
+                    self.isConnected  = True
+                else: 
+                    a = "probleme tir"
+                    print("Probleme tir")
+            else:
+                print('probleme TF ou bloqueur')
 
     def stop_tir(self):
         print('stop')
@@ -237,10 +241,13 @@ class SalleJauneConnect(QWidget):
         3 : 1.0 Hz
     """
         if self.isConnected == True :
-            freq = self.but_freq.currentIndex()
-            nb_tir = self.but_nbtir.value()
-            print('multishot',freq,nb_tir)
-            self.multi.start()
+            if self.shootPossible == True:
+                freq = self.but_freq.currentIndex()
+                nb_tir = self.but_nbtir.value()
+                print('multishot',freq,nb_tir)
+                self.multi.start()
+            else:
+                print('probleme TF ou bloqueur')
             #multi_shot(freq,nb_tir)
 
 

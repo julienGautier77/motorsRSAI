@@ -30,6 +30,9 @@ except ImportError:
     print("⚠️ Widgets spéciaux non disponibles")
     THREEMOTORGUI = None
     TILTMOTORGUI = None
+from TiltGuiNewFocus_1rack import WIDGET4MOTEURS
+
+from getArduino import BLOQUEUR
 
 
 class ProgressScreen(QDialog):
@@ -58,6 +61,7 @@ class ProgressScreen(QDialog):
         self.setWindowIcon(QIcon(self.icon_path + 'LOA.png'))
         
         
+
         # Titre
         title = QLabel("Initialisation DANA Motors Control")
         title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -158,7 +162,9 @@ class DANAMOTOR(MAINMOTOR):
         
         # Connecter le signal APRÈS super().__init__
         self.updateBar_signal.connect(self.update_progress_bar)
-    
+
+       
+
     def update_progress(self, value, text):
         """Met à jour l'écran de progression (appel direct)"""
         if hasattr(self, 'progressScreen') and self.progressScreen:
@@ -339,6 +345,41 @@ class DANAMOTOR(MAINMOTOR):
         self.iris_But.clicked.connect(lambda: self.open_widget(self.iris))
         self.iris_But.setMinimumHeight(40)
 
+        self.matrice = ONEMOTORGUI(
+            IpAdress='10.0.3.31', NoMotor=10, 
+            
+            nomWin='Matrice')
+        self.matrice_But = QPushButton('Matrice')
+        self.matrice_But.clicked.connect(lambda: self.open_widget(self.matrice))
+        self.matrice_But.setMinimumHeight(40)
+
+        self.newFocus = WIDGET4MOTEURS(
+        IP='10.0.6.15',
+        host=0,
+        motor1='1',  # Moteur latéral tilt 1
+        motor2='2',  # Moteur vertical tilt 1
+        motor3='4',  # Moteur latéral tilt 2
+        motor4='3',  # Moteur vertical tilt 2
+        nomWin='4 Moteurs NewFocus Dana ',
+        nomTilt1='PP Tilts',
+        nomTilt2='RIEN',
+        jogValue=100,
+        invLat1=False,
+        invVert1=False,
+        invLat2=False,
+        invVert2=False
+    )
+        self.newFocus_But = QPushButton('PP Tilt')
+        self.newFocus_But.clicked.connect(lambda: self.open_widget(self.newFocus))
+        self.newFocus_But.setMinimumHeight(40)
+        
+        self.PpFoc = ONEMOTORGUI(
+            IpAdress='10.0.6.31', NoMotor=14, 
+            nomWin='PP Foc')
+        self.PpFoc_But = QPushButton('PP Foc')
+        self.PpFoc_But.clicked.connect(lambda: self.open_widget(self.PpFoc))
+        self.PpFoc_But.setMinimumHeight(40)
+
         # Disposition en grille 3x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
         grid_layout.addWidget(self.P2TB_But, 0, 1)
@@ -351,7 +392,9 @@ class DANAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.cam_But, 2, 2)
         grid_layout.addWidget(self.cible_But, 3, 0)
         grid_layout.addWidget(self.iris_But, 3, 1)
-        
+        grid_layout.addWidget(self.matrice_But,3,2)
+        grid_layout.addWidget(self.newFocus_But,4,0)
+        grid_layout.addWidget(self.PpFoc_But,4,1)
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
         
@@ -466,10 +509,34 @@ class DANAMOTOR(MAINMOTOR):
         self.anim.setKeyValueAt(0.5, QColor("#8b0000"))    # Rouge sombre
         self.anim.setKeyValueAt(1, QColor("#ff0000"))    # Retour rouge vif
         
+        self.bloq_Button = QPushButton('Diode off')
+        # connecter au bloqueur arduino pour la diode
+        self.bloqRed = BLOQUEUR(ip='http://10.0.3.125')
+        self.bloqRed.bloqAOn()
+        self.diodeOn = False
+        self.bloq_Button.setStyleSheet("""
+            QPushButton {
+                background-color: green;
+                color: white;
+                font-weight: bold;
+                font-size: 11pt;
+                border: 2px solid #333;
+                border-radius: 5px;
+            }
+            QPushButton:hover {
+                background-color: #4caf50;
+            }
+            QPushButton:pressed {
+                background-color: #2e7d32;
+            }
+        """)
+        self.bloq_Button.clicked.connect(self.butRedClick)
         # Insérer dans le layout principal
         main_layout = self.layout()
         main_layout.insertLayout(2, hbox_fs)
-        
+        self.bloq_ButtonLayout=QHBoxLayout()
+        self.bloq_ButtonLayout.addWidget(self.bloq_Button)
+        main_layout.insertLayout(3,self.bloq_ButtonLayout)
         self.update_progress(95, "Démarrage du monitoring...")
         
         # Démarrer le thread de lecture de position
@@ -527,7 +594,7 @@ class DANAMOTOR(MAINMOTOR):
                 self.butWarning.setText('⚠️ Focal Spot Mirror : IN')
                 if self.anim.state() == QPropertyAnimation.Stopped:  # Si pas déjà en cours
                     self.anim.start()
-                    
+                self.widdgetTir.shootPossible = False    
             
             elif self.ref1 - 100 < Pos < self.ref1 + 100:
                 # Position OUT (vert)
@@ -545,7 +612,8 @@ class DANAMOTOR(MAINMOTOR):
                 if self.anim.state()== QPropertyAnimation.Running:
                     self.anim.stop()
                 self.effect.setColor(QColor("green"))
-                
+                if self.diodeOn == False :
+                    self.widdgetTir.shootPossible = True
             
             else:
                 # Position intermédiaire
@@ -563,10 +631,39 @@ class DANAMOTOR(MAINMOTOR):
                 """)
                 self.effect.setColor(QColor("orange"))
                 self.butWarning.setText(f' ❓ Focal Spot(Pos: {int(Pos)})')
-        
+                self.widdgetTir.shootPossible = False
         except Exception as e:
             print(f"❌ Erreur mise à jour position: {e}")
-    
+
+    def butRedClick(self):
+        if self.diodeOn == True :
+            # si la diode est on le bloqueur off (retiré) on le mets inca etteint la diode
+            self.bloqRed.bloqAOn()
+            self.bloq_Button.setStyleSheet("""
+                    QPushButton {
+                        background-color: green;
+                        font-weight: bold;
+                        font-size: 12pt;
+                        border: 2px solid #333;
+                        border-radius: 5px;
+                        color: white;
+                    }""")
+            self.diodeOn = False 
+            self.bloq_Button.setText('diode off')
+        else :
+            self.bloqRed.bloqAOff()
+            self.bloq_Button.setStyleSheet("""
+                    QPushButton {
+                        background-color: red;
+                        font-weight: bold;
+                        font-size: 12pt;
+                        border: 2px solid #333;
+                        border-radius: 5px;
+                        color: white;
+                    }""")
+            self.diodeOn = True 
+            self.bloq_Button.setText('diode on')
+
     def closeEvent(self, event):
         """Fermeture propre avec arrêt du thread"""
         print("🔒 Fermeture de DANAMOTOR...")
