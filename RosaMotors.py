@@ -8,7 +8,7 @@ Avec écran de progression au démarrage
 
 from PyQt6.QtWidgets import (QApplication, QPushButton, QGridLayout, QLabel, 
                               QHBoxLayout, QProgressBar, QDialog, QVBoxLayout,
-                                QGraphicsColorizeEffect)
+                                QGraphicsColorizeEffect, QWidget, QSizePolicy)
 from PyQt6.QtCore import Qt, pyqtSignal, pyqtSlot, QThread,QSize
 from PyQt6.QtGui import QColor, QPixmap, QIcon
 import sys
@@ -20,6 +20,20 @@ from PyQt6.QtCore import QPropertyAnimation, QSequentialAnimationGroup
 # Import de la classe qui fonctionne
 from MainTrees import MAINMOTOR
 from oneMotorGui import ONEMOTORGUI
+
+LAMBDA_P2_MIN = 2  # tir autorisé à partir de cette valeur si obturateur OUT
+
+# Hauteur de la fenêtre selon l'arbre, remplace les 600 / 800 de MAINMOTOR devenus trop petits
+HEIGHT_COLLAPSED = 850
+HEIGHT_EXPANDED = 950
+
+# Texte affiché pour les états moteur autres que IN / OUT
+STATE_TEXT = {
+    None: 'inconnu',
+    'NOSERVER': 'serveur moteurs sans réponse',
+    'BETWEEN': 'entre deux positions',
+    'NOREF': 'références in/out introuvables',
+}
 
 # Import des widgets spéciaux
 try:
@@ -109,6 +123,7 @@ class ProgressScreen(QDialog):
 class PositionThread(QThread):
     """Thread pour lire la position du moteur Focal Spot"""
     POS = pyqtSignal(object)
+    REFS = pyqtSignal(object)  # noms et valeurs des références lus sur le serveur
     
     def __init__(self, parent, mot):
         super().__init__(parent)
@@ -122,19 +137,63 @@ class PositionThread(QThread):
     
     def run(self):
         """Boucle principale du thread"""
+        nbLoop = 0
         while self.running:
             try:
                 pos = self.mot.position()
                 etat = self.mot.etatMotor()
                 self.POS.emit([pos, etat])
+                nbLoop += 1
+                if nbLoop % 4 == 0:  # environ toutes les 2 s
+                    self.readRefs()
                 time.sleep(0.5)
             except Exception as e:
                 print(f"❌ Erreur lecture position Focal Spot: {e}")
                 time.sleep(1)
     
+    def readRefs(self):
+        """Lit les références sur le serveur, ignorées si le serveur n'a pas répondu"""
+        names = [self.mot.getRefName(i) for i in range(6)]
+        values = [self.mot.getRefValue(i) for i in range(6)]
+        if self.mot.server_available:
+            self.REFS.emit([names, values])
+    
     def stop(self):
         """Arrête le thread"""
         self.running = False
+
+
+class ShootStatusWidget(QWidget):
+    """Affiche si le tir est autorisé et l'état de chaque condition"""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.conditions = None
+        self.title = QLabel()
+        self.title.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.labels = [QLabel() for _ in range(3)]
+        vbox = QVBoxLayout(self)
+        vbox.setContentsMargins(0, 0, 0, 0)
+        vbox.setSpacing(0)
+        vbox.addWidget(self.title)
+        for label in self.labels:
+            vbox.addWidget(label)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+
+    def setConditions(self, conditions):
+        """conditions : liste de (condition remplie, texte)"""
+        if conditions == self.conditions:
+            return
+        self.conditions = conditions
+        if all(ok for ok, _ in conditions):
+            self.title.setText('✅ Tir autorisé')
+            self.title.setStyleSheet('background-color: green; color: white; font-weight: bold')
+        else:
+            self.title.setText('🚫 Tir bloqué')
+            self.title.setStyleSheet('background-color: red; color: white; font-weight: bold')
+        for label, (ok, text) in zip(self.labels, conditions):
+            label.setText(f"{'✅' if ok else '❌'} {text}")
+            label.setStyleSheet('' if ok else 'color: #ff6b6b; font-weight: bold')
 
 
 class ROSAMOTOR(MAINMOTOR):
@@ -151,12 +210,18 @@ class ROSAMOTOR(MAINMOTOR):
         self.progressScreen = ProgressScreen()
         self.progressScreen.show()
         self.pourcent = 0
+        self.refsServer = {}  # dernières références lues sur le serveur par fenêtre moteur
+        # États pour l'autorisation de tir, None tant qu'ils ne sont pas connus
+        self.focalSpotState = None
+        self.obtuState = None
+        self.lambdaP2 = None
         p = pathlib.Path(__file__)
         self.icon_path = str(p.parent) + os.sep + 'icons' + os.sep 
         self.progressScreen.update_progress(5, "Connexion au serveur ZMQ...")
         QApplication.processEvents()
         
-        super().__init__(chamber='rosa', parent=parent)
+        # Enlever racks=... pour lister tous les racks rosa
+        super().__init__(chamber='rosa', parent=parent, racks=['Rosa_1', 'Rosa_2', 'Dana 1'])
         
         self.updateBar_signal.connect(self.update_progress_bar)
         
@@ -194,6 +259,10 @@ class ROSAMOTOR(MAINMOTOR):
         # Appeler le SETUP normal de MAINMOTOR
         super().SETUP()
         
+        # Créé avant les threads de position, sous le widget de tir
+        self.shootStatus = ShootStatusWidget()
+        self.layout().itemAt(0).layout().insertWidget(1, self.shootStatus)
+        
         # Étape 5 : Création des boutons spéciaux
         self.update_progress(22, "Création des boutons spéciaux...")
         self.create_rosa_special_buttons()
@@ -201,6 +270,13 @@ class ROSAMOTOR(MAINMOTOR):
         # Étape 6 : Configuration du Focal Spot Monitor
         self.update_progress(80, "Configuration du Focal Spot Monitor...")
         self.create_focal_spot_monitor()
+        self.update_progress(97, "Configuration de l'obturateur...")
+        self.create_obturateur_monitor()
+        self.widgetLaser.thread.signalInfo.connect(self.laserInfo)
+        self.updateShootPossible()
+
+        self.setMaximumHeight(HEIGHT_EXPANDED)
+        self.resize(self.width(), HEIGHT_COLLAPSED)
         
         # Étape 7 : Finalisation
         self.update_progress(100, "✅ Interface ROSA prête !")
@@ -210,6 +286,12 @@ class ROSAMOTOR(MAINMOTOR):
         if hasattr(self, 'progressScreen') and self.progressScreen:
             self.progressScreen.close()
             self.progressScreen = None
+    
+    def EXPAND(self):
+        self.setFixedHeight(HEIGHT_EXPANDED)
+    
+    def COLLAPS(self):
+        self.setFixedHeight(HEIGHT_COLLAPSED)
     
     def create_rosa_special_buttons(self):
         """Crée et ajoute les boutons spéciaux ROSA"""
@@ -329,55 +411,35 @@ class ROSAMOTOR(MAINMOTOR):
         self.pourcent += 5
         self.update_progress(self.pourcent, "Init motors cam2...")
 
-        # Cam P2 
-        self.cam2_But = QPushButton('cam2')
-        self.cam2_But.setIconSize(QSize(20, 20))
-        self.cam2 = THREEMOTORGUI(
-            IPVert='10.0.1.30', NoMotorVert=11, 
-            IPLat='10.0.1.30', NoMotorLat=10, 
-            IPFoc='10.0.1.30', NoMotorFoc=7,
-            nomWin='Cam P2', nomTilt='CAM P2 ', nomFoc=''
+        # Obturateur 
+        self.obtu_But = QPushButton('Obtu')
+        self.obtu_But.setIconSize(QSize(20, 20))
+        self.obtu = THREEMOTORGUI(
+            IPVert='10.0.1.30', NoMotorVert=13, 
+            IPLat='10.0.1.30', NoMotorLat=12, 
+            IPFoc='10.0.1.30', NoMotorFoc=14,
+            nomWin='Obturateur', nomTilt='Obtu ', nomFoc=''
         )
-        self.cam2_But.clicked.connect(lambda: self.open_widget(self.cam2))
-        self.cam2_But.setMinimumHeight(40)
+        self.obtu_But.clicked.connect(lambda: self.open_widget(self.obtu))
+        self.obtu_But.setMinimumHeight(40)
         self.pourcent += 5
-        self.update_progress(self.pourcent, "Init motors cam Prism...")
+        self.update_progress(self.pourcent, "Init motors self.obtu...")
 
-        # Cam Prism
-        self.camPrism_But = QPushButton('camPrism')
-        self.camPrism_But.setIconSize(QSize(20, 20))
-        self.camPrism = THREEMOTORGUI(
-            IPVert='10.0.6.30', NoMotorVert=4, 
-            IPLat='10.0.6.30', NoMotorLat=1, 
-            IPFoc='10.0.6.30', NoMotorFoc=3,
-            nomWin='Cam Prism', nomTilt='CAM P Prism ', nomFoc=''
+        # Pinhole
+        self.pinhole_But = QPushButton('pinhole')
+        self.pinhole_But.setIconSize(QSize(20, 20))
+        self.pinhole = THREEMOTORGUI(
+            IPVert='10.0.6.30', NoMotorVert=10, 
+            IPLat='10.0.6.30', NoMotorLat=9, 
+            IPFoc='10.0.6.30', NoMotorFoc=7,
+            nomWin='pinhole', nomTilt='pinhole ', nomFoc=''
         )
-        self.camPrism_But.clicked.connect(lambda: self.open_widget(self.camPrism))
-        self.camPrism_But.setMinimumHeight(40)
+        self.pinhole_But.clicked.connect(lambda: self.open_widget(self.pinhole))
+        self.pinhole_But.setMinimumHeight(40)
         self.pourcent += 5
         self.update_progress(self.pourcent, "Init motors ......")
         
-        # new Focus
-        self.newFocus_But = QPushButton('NewFocus')
-        self.newFocus_But.setIconSize(QSize(20, 20))
-        self.newFocus =  WIDGET4MOTEURS(
-        IP='10.0.2.60',
-        host=0,
-        motor1='1',  # Moteur latéral tilt 1
-        motor2='2',  # Moteur vertical tilt 1
-        motor3='4',  # Moteur latéral tilt 2
-        motor4='3',  # Moteur vertical tilt 2
-        nomWin='4 Moteurs NewFocus P2 ',
-        nomTilt1='Tilt Spherique P2',
-        nomTilt2='Tilt Miror P2',
-        jogValue=100,
-        invLat1=False,
-        invVert1=False,
-        invLat2=False,
-        invVert2=False
-    )
-        self.newFocus_But.clicked.connect(lambda: self.open_widget(self.newFocus))
-        self.newFocus_But.setMinimumHeight(40)
+        
 
                # Disposition en grille 4x3
         grid_layout.addWidget(self.P1TB_But, 0, 0)
@@ -389,9 +451,9 @@ class ROSAMOTOR(MAINMOTOR):
         grid_layout.addWidget(self.P1OAP_But, 2, 0)
         grid_layout.addWidget(self.jet_But, 2, 1)
         grid_layout.addWidget(self.cam_But, 2, 2)
-        grid_layout.addWidget(self.cam2_But, 3, 0)
-        grid_layout.addWidget(self.camPrism_But, 3, 1)
-        grid_layout.addWidget(self.newFocus_But, 3, 2)
+        grid_layout.addWidget(self.obtu_But, 3, 0)
+        grid_layout.addWidget(self.pinhole_But, 3, 1)
+        
 
         # Insérer la grille dans le layout principal
         main_layout.insertLayout(1, grid_layout)
@@ -432,7 +494,7 @@ class ROSAMOTOR(MAINMOTOR):
         
         # Bouton IN (rouge)
         self.butFS_IN = QPushButton('⬇️ IN')
-        self.butFS_IN.setMinimumHeight(50)
+        self.butFS_IN.setMinimumHeight(36)
         self.butFS_IN.setMinimumWidth(80)
         self.butFS_IN.setStyleSheet("""
             QPushButton {
@@ -454,13 +516,13 @@ class ROSAMOTOR(MAINMOTOR):
         
         # Bouton d'affichage de l'état (centre)
         self.butWarning = QPushButton('Focal Spot Mirror : ?')
-        self.butWarning.setMinimumHeight(50)
+        self.butWarning.setMinimumHeight(36)
         
         self.butWarning.clicked.connect(lambda: self.open_widget(self.motFS))
         
         # Bouton OUT (vert)
         self.butFS_OUT = QPushButton('⬆️ OUT')
-        self.butFS_OUT.setMinimumHeight(50)
+        self.butFS_OUT.setMinimumHeight(36)
         self.butFS_OUT.setMinimumWidth(80)
         self.butFS_OUT.setStyleSheet("""
             QPushButton {
@@ -510,16 +572,211 @@ class ROSAMOTOR(MAINMOTOR):
         try:
             self.thread = PositionThread(self, mot=self.motFS.MOT[0])
             self.thread.POS.connect(self.Position)
+            self.thread.REFS.connect(self.refsFocalSpot)
             self.thread.ThreadINIT()
             self.thread.start()
             print("✅ Monitoring Focal Spot ROSA démarré")
         except Exception as e:
             print(f"❌ Erreur démarrage monitoring Focal Spot: {e}")
-    
+
+    def create_obturateur_monitor(self):
+        """Crée le widget de monitoring de l'obturateur (comme le Focal Spot)"""
+        self.motObtu = ONEMOTORGUI(
+            IpAdress="10.0.1.30",
+            NoMotor=12,
+            showRef=False,
+            unit=1,
+            jogValue=100,
+            parent=self
+        )
+
+        hbox_obtu = QHBoxLayout()
+
+        self.butObtu_IN = QPushButton('⬇️ IN')
+        self.butObtu_IN.setMinimumHeight(36)
+        self.butObtu_IN.setMinimumWidth(80)
+        self.butObtu_IN.setStyleSheet(self.butFS_OUT.styleSheet())  # couleurs inversées par rapport au Focal Spot
+        self.butObtu_IN.clicked.connect(self.move_obturateur_IN)
+
+        self.butObtu = QPushButton('Obturateur : ?')
+        self.butObtu.setMinimumHeight(36)
+        self.butObtu.clicked.connect(lambda: self.open_widget(self.motObtu))
+
+        self.butObtu_OUT = QPushButton('⬆️ OUT')
+        self.butObtu_OUT.setMinimumHeight(36)
+        self.butObtu_OUT.setMinimumWidth(80)
+        self.butObtu_OUT.setStyleSheet(self.butFS_IN.styleSheet())
+        self.butObtu_OUT.clicked.connect(self.move_obturateur_OUT)
+
+        self.readObtuRefs()
+        print(f"📍 Références obturateur {self.motObtu.refName} - IN: {self.refObtuIN}, OUT: {self.refObtuOUT}")
+
+        hbox_obtu.addWidget(self.butObtu_IN)
+        hbox_obtu.addWidget(self.butObtu, stretch=3)
+        hbox_obtu.addWidget(self.butObtu_OUT)
+
+        # Animation pour le clignotement (quand OUT)
+        self.effectObtu = QGraphicsColorizeEffect()
+        self.butObtu.setGraphicsEffect(self.effectObtu)
+
+        self.animObtu = QPropertyAnimation(self.effectObtu, b"color", self)
+        self.animObtu.setDuration(1000)
+        self.animObtu.setLoopCount(-1)
+        self.animObtu.setKeyValueAt(0, QColor("#ff0000"))
+        self.animObtu.setKeyValueAt(0.5, QColor("#8b0000"))
+        self.animObtu.setKeyValueAt(1, QColor("#ff0000"))
+
+        # Sous la ligne du Focal Spot
+        self.layout().insertLayout(3, hbox_obtu)
+
+        try:
+            self.threadObtu = PositionThread(self, mot=self.motObtu.MOT[0])
+            self.threadObtu.POS.connect(self.PositionObtu)
+            self.threadObtu.REFS.connect(self.refsObturateur)
+            self.threadObtu.ThreadINIT()
+            self.threadObtu.start()
+            print("✅ Monitoring obturateur démarré")
+        except Exception as e:
+            print(f"❌ Erreur démarrage monitoring obturateur: {e}")
+
+    def refState(self, mot, Pos, refIN, refOUT):
+        """'IN', 'OUT' ou un état de STATE_TEXT ; le serveur est testé d'abord car sans lui position() renvoie 1"""
+        if not mot.server_available:
+            return 'NOSERVER'
+        if refIN is None or refOUT is None:
+            return 'NOREF'
+        if refIN - 100 < Pos < refIN + 100:
+            return 'IN'
+        if refOUT - 100 < Pos < refOUT + 100:
+            return 'OUT'
+        return 'BETWEEN'
+
+    def updateShootPossible(self):
+        """Tir autorisé seulement si Focal Spot OUT et obturateur IN, ou OUT avec lambda P2 >= LAMBDA_P2_MIN"""
+        lambdaText = 'inconnu (serveur laser ?)' if self.lambdaP2 is None else f'{self.lambdaP2:.2f}'
+        lambdaOk = self.lambdaP2 is not None and self.lambdaP2 >= LAMBDA_P2_MIN
+        if self.obtuState == 'IN':
+            lambdaRule = 'libre : obturateur IN'
+        else:
+            lambdaRule = f'requis : >= {LAMBDA_P2_MIN} si obturateur OUT'
+        conditions = [
+            (self.focalSpotState == 'OUT',
+             f"Focal Spot : {STATE_TEXT.get(self.focalSpotState, self.focalSpotState)} (requis : OUT)"),
+            (self.obtuState in ('IN', 'OUT'),
+             f"Obturateur : {STATE_TEXT.get(self.obtuState, self.obtuState)} (requis : IN ou OUT)"),
+            (self.obtuState == 'IN' or lambdaOk,
+             f"Lambda P2 : {lambdaText} ({lambdaRule})"),
+        ]
+        self.shootStatus.setConditions(conditions)
+        shootPossible = all(ok for ok, _ in conditions)
+        if shootPossible != self.widdgetTir.shootPossible:
+            print(f"🔫 Tir {'autorisé' if shootPossible else 'bloqué'} - Focal Spot: {self.focalSpotState}, "
+                  f"obturateur: {self.obtuState}, lambda P2: {self.lambdaP2}")
+        self.widdgetTir.shootPossible = shootPossible
+
+    @pyqtSlot(str, object)
+    def laserInfo(self, name, info):
+        if name == 'P2':
+            self.lambdaP2 = None if info is None else info['lambda']
+            self.updateShootPossible()
+
+    def syncRefs(self, gui, refs):
+        """Recharge les références de la fenêtre moteur si elles ont changé sur le serveur"""
+        if refs == self.refsServer.get(gui):
+            return
+        gui.updateFromRSAI()
+        # Relecture au prochain passage si le serveur a décroché pendant la mise à jour
+        self.refsServer[gui] = refs if gui.MOT[0].server_available else None
+
+    @pyqtSlot(object)
+    def refsFocalSpot(self, refs):
+        self.syncRefs(self.motFS, refs)
+
+    @pyqtSlot(object)
+    def refsObturateur(self, refs):
+        self.syncRefs(self.motObtu, refs)
+
+    def readFocalSpotRefs(self):
+        """Valeurs courantes de la fenêtre moteur, modifiées ou non depuis le démarrage"""
+        self.ref0 = self.motFS.refValueStep[0]  # Position IN
+        self.ref1 = self.motFS.refValueStep[1]  # Position OUT
+
+    def readObtuRefs(self):
+        """Valeurs courantes de la fenêtre moteur, cherchées par nom (ici ref0 = out et ref1 = in)"""
+        refNames = [str(name).strip().lower() for name in self.motObtu.refName]
+        try:
+            self.refObtuIN = self.motObtu.refValueStep[refNames.index('in')]
+            self.refObtuOUT = self.motObtu.refValueStep[refNames.index('out')]
+        except ValueError:
+            # Pas de position par défaut : on ne déplace pas ce moteur sans références connues
+            self.refObtuIN = None
+            self.refObtuOUT = None
+        self.butObtu_IN.setEnabled(self.refObtuIN is not None)
+        self.butObtu_OUT.setEnabled(self.refObtuIN is not None)
+
+    def move_obturateur_IN(self):
+        """Déplace l'obturateur vers sa référence 'in'"""
+        try:
+            self.readObtuRefs()
+            self.motObtu.MOT[0].move(int(self.refObtuIN))
+            self.butObtu.setText('⏳ Moving to IN...')
+        except Exception as e:
+            print(f"❌ Erreur déplacement obturateur IN: {e}")
+
+    def move_obturateur_OUT(self):
+        """Déplace l'obturateur vers sa référence 'out'"""
+        try:
+            self.readObtuRefs()
+            self.motObtu.MOT[0].move(int(self.refObtuOUT))
+            self.butObtu.setText('⏳ Moving to OUT...')
+        except Exception as e:
+            print(f"❌ Erreur déplacement obturateur OUT: {e}")
+
+    def setObtuColor(self, color):
+        """Couleur fixe du bouton d'état de l'obturateur (animation arrêtée)"""
+        if self.animObtu.state() == QPropertyAnimation.State.Running:
+            self.animObtu.stop()
+        self.butObtu.setStyleSheet(f"""
+            QPushButton {{
+                background-color: {color};
+                font-weight: bold;
+                font-size: 12pt;
+                border: 2px solid #333;
+                border-radius: 5px;
+                color: white;
+            }}
+        """)
+        self.effectObtu.setColor(QColor(color))
+
+    @pyqtSlot(object)
+    def PositionObtu(self, Posi):
+        """Mise à jour de la position de l'obturateur, change la couleur selon la position"""
+        try:
+            self.readObtuRefs()
+            Pos = Posi[0]
+            self.obtuState = self.refState(self.motObtu.MOT[0], Pos, self.refObtuIN, self.refObtuOUT)
+            self.updateShootPossible()
+            if self.refObtuIN is not None and self.refObtuIN - 100 < Pos < self.refObtuIN + 100:
+                self.setObtuColor('green')
+                self.butObtu.setText('✅ Obturateur : IN')
+            elif self.refObtuOUT is not None and self.refObtuOUT - 100 < Pos < self.refObtuOUT + 100:
+                self.butObtu.setText('⚠️ Obturateur : OUT')
+                if self.animObtu.state() == QPropertyAnimation.State.Stopped:
+                    self.setObtuColor('red')
+                    self.animObtu.start()
+            else:
+                self.setObtuColor('orange')
+                self.butObtu.setText(f'❓ Obturateur (Pos: {int(Pos)})')
+        except Exception as e:
+            print(f"❌ Erreur mise à jour position obturateur: {e}")
+            self.obtuState = None
+            self.updateShootPossible()
+
     def move_focal_spot_IN(self):
         """Déplace le Focal Spot Mirror vers la position IN (ref0)"""
         try:
             #  print(f"🔴 Déplacement Focal Spot ROSA → IN (position {self.ref0})")
+            self.readFocalSpotRefs()
             self.motFS.MOT[0].move(int(self.ref0))
             self.butWarning.setText('⏳ Moving to IN...')
         except Exception as e:
@@ -529,6 +786,7 @@ class ROSAMOTOR(MAINMOTOR):
         """Déplace le Focal Spot Mirror vers la position OUT (ref1)"""
         try:
             #  print(f"🟢 Déplacement Focal Spot ROSA → OUT (position {self.ref1})")
+            self.readFocalSpotRefs()
             self.motFS.MOT[0].move(int(self.ref1))
             self.butWarning.setText('⏳ Moving to OUT...')
         except Exception as e:
@@ -541,9 +799,12 @@ class ROSAMOTOR(MAINMOTOR):
         Change la couleur selon la position
         """
         try:
+            self.readFocalSpotRefs()
             self.Posi = Posi
             Pos = Posi[0]
             self.etat = str(Posi[1])
+            self.focalSpotState = self.refState(self.motFS.MOT[0], Pos, self.ref0, self.ref1)
+            self.updateShootPossible()
             
             # Vérifier la position par rapport aux références
             if self.ref0 - 100 < Pos < self.ref0 + 100:
@@ -590,6 +851,8 @@ class ROSAMOTOR(MAINMOTOR):
         
         except Exception as e:
             print(f"❌ Erreur mise à jour position: {e}")
+            self.focalSpotState = None
+            self.updateShootPossible()
         
     def closeEvent(self, event):
         """Fermeture propre avec arrêt du thread"""
@@ -603,7 +866,9 @@ class ROSAMOTOR(MAINMOTOR):
         if hasattr(self, 'thread'):
             self.thread.stop()
             self.thread.wait(2000)
-        self.newFocus.rack.stopConnexion()
+        if hasattr(self, 'threadObtu'):
+            self.threadObtu.stop()
+            self.threadObtu.wait(2000)
         # Appeler le closeEvent du parent
         super().closeEvent(event)
 
