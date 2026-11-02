@@ -135,6 +135,7 @@ class SalleJauneConnect(QWidget):
         
         lab_IP = QLabel("Laser Server  :  %s  :  %i " % (_serverHost, _serverPort) )
         lab_IP.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        lab_IP.setStyleSheet('font-size: 8pt')
         hlayout = QHBoxLayout()
         hlayout.addWidget(self.connectButton)
         #hlayout.addWidget(self.disconnectButton)

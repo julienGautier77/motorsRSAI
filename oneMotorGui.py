@@ -1417,7 +1417,7 @@ class ConfigMotorWidget(QWidget):
 
 if __name__ == '__main__':
     appli = QApplication(sys.argv)
-    mot1 = ONEMOTORGUI(IpAdress="10.0.1.31", NoMotor=11, showRef=False, unit=1, jogValue=100)
+    mot1 = ONEMOTORGUI(IpAdress="10.0.2.31", NoMotor=12, showRef=False, unit=1, jogValue=100)
     mot1.show()
     mot1.startThread2()
     appli.exec_()

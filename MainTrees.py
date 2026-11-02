@@ -18,6 +18,7 @@ import pathlib
 from oneMotorGui import ONEMOTORGUI
 from PyQt6 import QtCore
 import tirSalleJaune as tirSJ
+from laserConfigWidget import LaserConfigWidget
 import __init__
 # Import ZMQ
 import zmq
@@ -188,7 +189,8 @@ class MAINMOTOR(QWidget):
     Version ZMQ - Compatible avec serveur ROUTER-DEALER
     """
     
-    def __init__(self, chamber=None, parent=None):
+    def __init__(self, chamber=None, parent=None, racks=None):
+        # racks : liste de noms exacts de racks, remplace le filtre par chamber
         super(MAINMOTOR, self).__init__(parent)
         self.isWinOpen = False
         self.parent = parent
@@ -217,8 +219,10 @@ class MAINMOTOR(QWidget):
         self.isconnected = self.zmqClient.isconnected
         
         self.chamber = chamber
+        self.racks = racks
         self.widdgetTir = tirSJ.SalleJauneConnect()
-        
+        self.widgetLaser = LaserConfigWidget()
+
         # Timer pour vérifier la connexion
         self.connectionTimer = QTimer()
         self.connectionTimer.timeout.connect(self.checkConnection)
@@ -292,7 +296,7 @@ class MAINMOTOR(QWidget):
             cmd = 'nomRack'
             cmdsend = f"{IP}, 1, {cmd}"
             response = self.sendCommand(cmdsend)
-            nameRack = response.split()[0] if response else "Unknown"
+            nameRack = response if response else "Unknown"  # nom complet : "Dana 1" contient un espace
             self.rackName.append(nameRack)
 
         #print(f'liste rack name {self.rackName}')
@@ -327,12 +331,12 @@ class MAINMOTOR(QWidget):
 
         if self.chamber is not None:
             for name in self.rackName:
-                if self.chamber in name.lower():
+                if self.isRackSelected(name):
                     self.rackNameFilter.append(name)
 
             self.rackIPFilter = []
             for key in self.rack.keys():
-                if self.chamber in key.lower():
+                if self.isRackSelected(key):
                     self.rackIPFilter.append(self.rack[key])
 
             for IP in self.rackIPFilter:
@@ -346,10 +350,16 @@ class MAINMOTOR(QWidget):
         self.SETUP()
         #self.EXPAND()
 
+    def isRackSelected(self, name):
+        if self.racks is not None:
+            return name in self.racks
+        return self.chamber in name.lower()
+
     def SETUP(self):
         vbox1 = QVBoxLayout()
 
         vbox1.addWidget(self.widdgetTir)
+        vbox1.addWidget(self.widgetLaser)
 
         # Label avec statut de connexion
         self.connectionLabel = QLabel()
@@ -362,6 +372,7 @@ class MAINMOTOR(QWidget):
         vbox1.addWidget(chamberName)
         for w in (
             self.widdgetTir,
+            self.widgetLaser,
             self.connectionLabel,
             chamberName,
         ):
@@ -426,10 +437,10 @@ class MAINMOTOR(QWidget):
         """Met à jour le label de statut de connexion"""
         if self.zmqClient.server_available:
             self.connectionLabel.setText(f"✅ Connecté au serveur ZMQ : {self.server_address}")
-            self.connectionLabel.setStyleSheet("color: green; font-weight: bold;")
+            self.connectionLabel.setStyleSheet("color: green; font-weight: bold; font-size: 8pt;")
         else:
             self.connectionLabel.setText("⚠️ Serveur non disponible - Reconnexion en cours...")
-            self.connectionLabel.setStyleSheet("color: orange; font-weight: bold;")
+            self.connectionLabel.setStyleSheet("color: orange; font-weight: bold; font-size: 8pt;")
 
     def actionPush(self, item: QTreeWidgetItem, colum: int):
         if item.parent():
@@ -497,6 +508,9 @@ class MAINMOTOR(QWidget):
         """Fermeture de la fenêtre"""
         print("🔒 Fermeture de MAINMOTOR...")
         self.isWinOpen = False
+
+        # closeEvent n'est pas propagé aux enfants : arrêter le thread laser ici
+        self.widgetLaser.close()
 
         # Arrêter les timers
         self.connectionTimer.stop()

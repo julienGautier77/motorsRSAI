@@ -417,7 +417,7 @@ class PositionThread(QtCore.QThread):
 
 if __name__ == '__main__':
     appli = QApplication(sys.argv)
-    mot5 = ONEMOTOR(IpAdress="10.0.1.30", NoMotor=12, unit=1, jogValue=100)
+    mot5 = ONEMOTOR(IpAdress="10.0.2.30", NoMotor=12, unit=1, jogValue=100)
     mot5.show()
     mot5.startThread2()
     appli.exec()
