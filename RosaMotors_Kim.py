@@ -6,34 +6,43 @@ Hérite de MainTrees.py sans le modifier
 Avec écran de progression au démarrage
 """
 
-from PyQt6.QtWidgets import (QApplication, QPushButton, QGridLayout, QLabel, 
+from PyQt6.QtWidgets import (QApplication, QPushButton, QLabel, 
                               QHBoxLayout, QProgressBar, QDialog, QVBoxLayout,
                                 QGraphicsColorizeEffect)
-from PyQt6.QtCore import Qt, pyqtSignal, pyqtSlot, QThread,QSize
+from PyQt6.QtCore import Qt, pyqtSignal, pyqtSlot, QThread
 from PyQt6.QtGui import QColor, QPixmap, QIcon
 import sys
 import time
 import pathlib
 import os
 import qdarkstyle
+import json
 from PyQt6.QtCore import QPropertyAnimation, QSequentialAnimationGroup
 # Import de la classe qui fonctionne
 from MainTrees import MAINMOTOR
 from oneMotorGui import ONEMOTORGUI
 
-# Import des widgets spéciaux
-try:
-    from threeMotorGui import THREEMOTORGUI
-    from TiltGui import TILTMOTORGUI
-except ImportError:
-    print("⚠️ Widgets spéciaux non disponibles")
-    THREEMOTORGUI = None
-    TILTMOTORGUI = None
 try :
     from TiltGuiNewFocus_1rack import WIDGET4MOTEURS
 except ImportError:
     print('error new Focus')
     WIDGET4MOTEURS = None 
+
+# Boutons spéciaux ROSA par défaut, au format "Add widget" de MainTrees :
+# moteurs dans l'ordre [Lat, Vert] (tilt) ou [Lat, Vert, Foc] (3 moteurs).
+# Enregistrés dans confCustomWidgets.ini au premier lancement seulement,
+# ensuite on les modifie / supprime depuis l'interface (clic droit).
+ROSA_DEFAULT_BUTTONS = [
+    {'name': '📦 P1 TB',   'motors': [['10.0.1.30', 2], ['10.0.1.30', 1]]},
+    {'name': '📦 P2 TB',   'motors': [['10.0.1.30', 4], ['10.0.1.30', 3]]},
+    {'name': '📦 P3 TB',   'motors': [['10.0.1.30', 6], ['10.0.1.30', 5]]},
+    {'name': '🪞 P1 Mir',  'motors': [['10.0.1.31', 4], ['10.0.1.31', 3]]},
+    {'name': '⚫ P1 OAP',  'motors': [['10.0.1.31', 1], ['10.0.1.31', 2]]},
+    {'name': '🎯 Jet',     'motors': [['10.0.1.31', 11], ['10.0.1.31', 13], ['10.0.1.31', 14]]},
+    {'name': '📷 CAM P1',  'motors': [['10.0.1.31', 8], ['10.0.1.31', 12], ['10.0.1.31', 10]]},
+    {'name': '📷 cam2',    'motors': [['10.0.1.30', 10], ['10.0.1.30', 11], ['10.0.1.30', 7]]},
+    {'name': '📷 camPrism', 'motors': [['10.0.6.30', 1], ['10.0.6.30', 4], ['10.0.6.30', 3]]},
+]
 
 class ProgressScreen(QDialog):
     """
@@ -195,9 +204,10 @@ class ROSAMOTOR(MAINMOTOR):
         # Appeler le SETUP normal de MAINMOTOR
         super().SETUP()
         
-        # Étape 5 : Création des boutons spéciaux
-        self.update_progress(22, "Création des boutons spéciaux...")
-        self.create_rosa_special_buttons()
+        # Étape 5 : bouton NewFocus (les autres boutons spéciaux sont des
+        # boutons "Add widget", voir ROSA_DEFAULT_BUTTONS)
+        self.update_progress(22, "Création du bouton NewFocus...")
+        self.create_newfocus_button()
         
         # Étape 6 : Configuration du Focal Spot Monitor
         self.update_progress(80, "Configuration du Focal Spot Monitor...")
@@ -212,193 +222,48 @@ class ROSAMOTOR(MAINMOTOR):
             self.progressScreen.close()
             self.progressScreen = None
     
-    def create_rosa_special_buttons(self):
-        """Crée et ajoute les boutons spéciaux ROSA"""
-        
-        if not THREEMOTORGUI or not TILTMOTORGUI:
-            print("⚠️ Widgets spéciaux non disponibles")
+    def loadCustomWidgets(self):
+        """
+        Au premier lancement, enregistre les boutons ROSA par défaut dans
+        confCustomWidgets.ini : ils deviennent des boutons "Add widget"
+        modifiables / supprimables (clic droit) comme les autres.
+        """
+        # Clé propre à ce programme (RosaMotors.py utilise déjà 'custom/rosa')
+        self.customKey = 'custom/rosa_kim'
+        if not self.customPyFile and not self.confCustom.contains(self.customKey):
+            self.confCustom.setValue(self.customKey, json.dumps(ROSA_DEFAULT_BUTTONS))
+            self.confCustom.sync()
+            print("✅ Boutons ROSA par défaut enregistrés dans confCustomWidgets.ini")
+        super().loadCustomWidgets()
+
+    def create_newfocus_button(self):
+        """Bouton NewFocus (4 moteurs NewFocus : non géré par Add widget)"""
+        self.newFocus = None
+        if WIDGET4MOTEURS is None:
             return
-        
-        # Récupérer le layout principal
-        main_layout = self.layout()
-        
-        # Créer une grille pour les boutons (4x3 pour ROSA)
-        grid_layout = QGridLayout()
-        
-        # Progression pour chaque bouton
-        self.pourcent = 25
-        
-        # CAM (Focal Spot)
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Ini motors CAM...")
-        self.camWidget = THREEMOTORGUI(
-            IPVert='10.0.1.31', NoMotorVert=12, 
-            IPLat='10.0.1.31', NoMotorLat=8,
-            IPFoc='10.0.1.31', NoMotorFoc=10,
-            nomWin='Cam Focal Spot P1 ', nomTilt='CAM FS P1 ', nomFoc=''
+        self.update_progress(30, "Init motors NewFocus...")
+        self.newFocus = WIDGET4MOTEURS(
+            IP='10.0.2.60',
+            host=0,
+            motor1='1',  # Moteur latéral tilt 1
+            motor2='2',  # Moteur vertical tilt 1
+            motor3='4',  # Moteur latéral tilt 2
+            motor4='3',  # Moteur vertical tilt 2
+            nomWin='4 Moteurs NewFocus P2 ',
+            nomTilt1='Tilt Spherique P2',
+            nomTilt2='Tilt Miror P2',
+            jogValue=100,
+            invLat1=False,
+            invVert1=False,
+            invLat2=False,
+            invVert2=False
         )
-        self.cam_But = QPushButton('📷 CAM P1')
-        self.cam_But.clicked.connect(lambda: self.open_widget(self.camWidget))
-        self.cam_But.setMinimumHeight(40)
-
-        # P1 TB (Turning Box)
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Ini motors Turning Box...")
-        self.P1TB = TILTMOTORGUI(
-            '10.0.1.30', 2, '10.0.1.30', 1,
-            nomWin='P1 Turning Box', nomTilt='P1 TB'
-        )
-        self.P1TB_But = QPushButton('📦 P1 TB')
-        self.P1TB_But.clicked.connect(lambda: self.open_widget(self.P1TB))
-        self.P1TB_But.setMinimumHeight(40)
-
-        # P2 TB
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Ini motors Turning Box...")
-        self.P2TB = TILTMOTORGUI(
-            '10.0.1.30', 4, '10.0.1.30', 3,
-            nomWin='P2 Turning Box', nomTilt='P2 TB'
-        )
-        self.P2TB_But = QPushButton('📦 P2 TB')
-        self.P2TB_But.clicked.connect(lambda: self.open_widget(self.P2TB))
-        self.P2TB_But.setMinimumHeight(40)
-
-        # P3 TB
-        self.pourcent += 5
-        self.P3TB = TILTMOTORGUI(
-            IPLat='10.0.1.30', NoMotorLat=6,
-            IPVert='10.0.1.30', NoMotorVert=5,
-            nomWin='P3 Turning Box', nomTilt='P3 TB'
-        )
-        self.P3TB_But = QPushButton('📦 P3 TB')
-        self.P3TB_But.clicked.connect(lambda: self.open_widget(self.P3TB))
-        self.P3TB_But.setMinimumHeight(40)
-
-        # P1 Mirror
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "ini mot Mirrors...")
-        self.P1M = TILTMOTORGUI(
-            '10.0.1.31', 4, '10.0.1.31', 3,
-            nomWin='P1 mirror', nomTilt='P1 M'
-        )
-        self.P1Mir_But = QPushButton('🪞 P1 Mir')
-        self.P1Mir_But.clicked.connect(lambda: self.open_widget(self.P1M))
-        self.P1Mir_But.setMinimumHeight(40)
-
-        # P2 Mirror (Activé pour ROSA)
-        self.P2Mir_But = QPushButton('🪞 P2 Mir')
-        self.P2Mir_But.setEnabled(False)
-        self.P2Mir_But.setMinimumHeight(40)
-        self.pourcent += 5
-        self.P2M = TILTMOTORGUI(
-            '10.0.1.30', 3, '10.0.1.30', 4,
-            nomWin='P2 mirror', nomTilt='P2 M'
-        )
-        self.P1Mir_But.clicked.connect(lambda: self.open_widget(self.P2M))
-        self.update_progress(self.pourcent, "ini mot Mirrors P2...")
-
-        # P3 Mirror (Activé pour ROSA)
-        self.P3Mir_But = QPushButton('🪞 P3 Mir')
-        self.P3Mir_But.setEnabled(False)
-        self.P3Mir_But.setMinimumHeight(40)
-
-        # P1 OAP
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Création bouton OAP...")
-        self.P1OPA = TILTMOTORGUI(
-            '10.0.1.31', 1, '10.0.1.31', 2,
-            nomWin='P1 OPA', nomTilt='P1 OPA'
-        )
-        self.P1OAP_But = QPushButton('⚫ P1 OAP')
-        self.P1OAP_But.clicked.connect(lambda: self.open_widget(self.P1OPA))
-        self.P1OAP_But.setMinimumHeight(40)
-
-        # JET
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Création boutons JET...")
-        self.jet = THREEMOTORGUI(
-            IPVert='10.0.1.31', NoMotorVert=13, 
-            IPLat='10.0.1.31', NoMotorLat=11, 
-            IPFoc='10.0.1.31', NoMotorFoc=14,
-            nomWin='JET rosa', nomTilt='JET', nomFoc=''
-        )
-        self.jet_But = QPushButton('Jet')
-        self.jet_But.setIcon(QIcon(self.icon_path + "target.png"))
-        self.jet_But.setIconSize(QSize(20, 20))
-        self.jet_But.clicked.connect(lambda: self.open_widget(self.jet))
-        self.jet_But.setMinimumHeight(40)
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Init motors cam2...")
-
-        # Cam P2 
-        self.cam2_But = QPushButton('cam2')
-        self.cam2_But.setIconSize(QSize(20, 20))
-        self.cam2 = THREEMOTORGUI(
-            IPVert='10.0.1.30', NoMotorVert=11, 
-            IPLat='10.0.1.30', NoMotorLat=10, 
-            IPFoc='10.0.1.30', NoMotorFoc=7,
-            nomWin='Cam P2', nomTilt='CAM P2 ', nomFoc=''
-        )
-        self.cam2_But.clicked.connect(lambda: self.open_widget(self.cam2))
-        self.cam2_But.setMinimumHeight(40)
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Init motors cam Prism...")
-
-        # Cam Prism
-        self.camPrism_But = QPushButton('camPrism')
-        self.camPrism_But.setIconSize(QSize(20, 20))
-        self.camPrism = THREEMOTORGUI(
-            IPVert='10.0.6.30', NoMotorVert=4, 
-            IPLat='10.0.6.30', NoMotorLat=1, 
-            IPFoc='10.0.6.30', NoMotorFoc=3,
-            nomWin='Cam Prism', nomTilt='CAM P Prism ', nomFoc=''
-        )
-        self.camPrism_But.clicked.connect(lambda: self.open_widget(self.camPrism))
-        self.camPrism_But.setMinimumHeight(40)
-        self.pourcent += 5
-        self.update_progress(self.pourcent, "Init motors ......")
-        
-        # new Focus
         self.newFocus_But = QPushButton('NewFocus')
-        self.newFocus_But.setIconSize(QSize(20, 20))
-        self.newFocus =  WIDGET4MOTEURS(
-        IP='10.0.2.60',
-        host=0,
-        motor1='1',  # Moteur latéral tilt 1
-        motor2='2',  # Moteur vertical tilt 1
-        motor3='4',  # Moteur latéral tilt 2
-        motor4='3',  # Moteur vertical tilt 2
-        nomWin='4 Moteurs NewFocus P2 ',
-        nomTilt1='Tilt Spherique P2',
-        nomTilt2='Tilt Miror P2',
-        jogValue=100,
-        invLat1=False,
-        invVert1=False,
-        invLat2=False,
-        invVert2=False
-    )
-        self.newFocus_But.clicked.connect(lambda: self.open_widget(self.newFocus))
         self.newFocus_But.setMinimumHeight(40)
+        self.newFocus_But.clicked.connect(lambda: self.open_widget(self.newFocus))
+        # Sous la grille des boutons "Add widget"
+        self.layout().insertWidget(1, self.newFocus_But)
 
-               # Disposition en grille 4x3
-        grid_layout.addWidget(self.P1TB_But, 0, 0)
-        grid_layout.addWidget(self.P2TB_But, 0, 1)
-        grid_layout.addWidget(self.P3TB_But, 0, 2)
-        grid_layout.addWidget(self.P1Mir_But, 1, 0)
-        grid_layout.addWidget(self.P2Mir_But, 1, 1)
-        grid_layout.addWidget(self.P3Mir_But, 1, 2)
-        grid_layout.addWidget(self.P1OAP_But, 2, 0)
-        grid_layout.addWidget(self.jet_But, 2, 1)
-        grid_layout.addWidget(self.cam_But, 2, 2)
-        grid_layout.addWidget(self.cam2_But, 3, 0)
-        grid_layout.addWidget(self.camPrism_But, 3, 1)
-        grid_layout.addWidget(self.newFocus_But, 3, 2)
-
-        # Insérer la grille dans le layout principal
-        main_layout.insertLayout(1, grid_layout)
-        
-        print("✅ Boutons spéciaux ROSA ajoutés")
-    
     def create_focal_spot_monitor(self):
         """Crée le widget de monitoring du Focal Spot ROSA"""
     
@@ -551,12 +416,11 @@ class ROSAMOTOR(MAINMOTOR):
                 # Position IN (rouge clignotant)
                 self.butWarning.setText('⚠️ Focal Spot : IN')
                 # ⭐ Démarrer l'animation 
-                if self.anim.state() == QPropertyAnimation.Stopped:  # Si pas déjà en cours
-                    self.anim.start()
+                if self.anim.state() == QPropertyAnimation.State.Stopped:  # Si pas déjà en cours
                     self.anim.start()
             elif self.ref1 - 100 < Pos < self.ref1 + 100:
                 # Position OUT (vert)
-                if self.anim.state()== QPropertyAnimation.Running:
+                if self.anim.state()== QPropertyAnimation.State.Running:
                     self.anim.stop()
                 
                 self.butWarning.setStyleSheet("""
@@ -574,11 +438,11 @@ class ROSAMOTOR(MAINMOTOR):
             
             else:
                 # Position intermédiaire
-                if self.anim.state() == QPropertyAnimation.Running:
+                if self.anim.state() == QPropertyAnimation.State.Running:
                     self.anim.stop()
                 self.butWarning.setStyleSheet("""
                     QPushButton {
-                        background-color: orange
+                        background-color: orange;
                         font-weight: bold;
                         font-size: 12pt;
                         border: 2px solid #333;
@@ -604,7 +468,8 @@ class ROSAMOTOR(MAINMOTOR):
         if hasattr(self, 'thread'):
             self.thread.stop()
             self.thread.wait(2000)
-        self.newFocus.rack.stopConnexion()
+        if getattr(self, 'newFocus', None) is not None:
+            self.newFocus.rack.stopConnexion()
         # Appeler le closeEvent du parent
         super().closeEvent(event)
 

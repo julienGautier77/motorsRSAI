@@ -477,7 +477,7 @@ class ZITAMOTOR(MAINMOTOR):
                     }
                 """)
                 self.butWarning.setText('⚠️ Focal Spot Mirror : IN')
-                if self.anim.state() == QPropertyAnimation.Stopped:  # Si pas déjà en cours
+                if self.anim.state() == QPropertyAnimation.State.Stopped:  # Si pas déjà en cours
                     self.anim.start()
                     
             
@@ -494,14 +494,14 @@ class ZITAMOTOR(MAINMOTOR):
                     }
                 """)
                 self.butWarning.setText('✅ Focal Spot Mirror : OUT')
-                if self.anim.state()== QPropertyAnimation.Running:
+                if self.anim.state()== QPropertyAnimation.State.Running:
                     self.anim.stop()
                 self.effect.setColor(QColor("green"))
                 
             
             else:
                 # Position intermédiaire
-                if self.anim.state() == QPropertyAnimation.Running:
+                if self.anim.state() == QPropertyAnimation.State.Running:
                     self.anim.stop()
                 self.butWarning.setStyleSheet("""
                     QPushButton {

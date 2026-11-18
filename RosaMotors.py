@@ -811,12 +811,11 @@ class ROSAMOTOR(MAINMOTOR):
                 # Position IN (rouge clignotant)
                 self.butWarning.setText('⚠️ Focal Spot : IN')
                 # ⭐ Démarrer l'animation 
-                if self.anim.state() == QPropertyAnimation.Stopped:  # Si pas déjà en cours
-                    self.anim.start()
+                if self.anim.state() == QPropertyAnimation.State.Stopped:  # Si pas déjà en cours
                     self.anim.start()
             elif self.ref1 - 100 < Pos < self.ref1 + 100:
                 # Position OUT (vert)
-                if self.anim.state()== QPropertyAnimation.Running:
+                if self.anim.state()== QPropertyAnimation.State.Running:
                     self.anim.stop()
                 
                 self.butWarning.setStyleSheet("""
@@ -834,11 +833,11 @@ class ROSAMOTOR(MAINMOTOR):
             
             else:
                 # Position intermédiaire
-                if self.anim.state() == QPropertyAnimation.Running:
+                if self.anim.state() == QPropertyAnimation.State.Running:
                     self.anim.stop()
                 self.butWarning.setStyleSheet("""
                     QPushButton {
-                        background-color: orange
+                        background-color: orange;
                         font-weight: bold;
                         font-size: 12pt;
                         border: 2px solid #333;
