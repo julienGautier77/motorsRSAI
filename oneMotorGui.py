@@ -737,6 +737,7 @@ class ONEMOTORGUI(QWidget):
         a = a * self.unitChange
 
         self.position.setText(str(round(a, 2)) + f" {self.unitName}")
+        self.showRef()  # la position peut arriver apres l'etat
         self.position.setStyleSheet("""
             QLabel {
                 font: bold 24pt;
@@ -773,6 +774,10 @@ class ONEMOTORGUI(QWidget):
                 self.enPosition.setText('❌ Équipement non connecté')
                 self.enPosition.setStyleSheet('font: bold 10pt; color: red; background-color: #2d2d2d; border: 1px solid red; padding: 5px;')
         
+        self.showRef()
+
+    def showRef(self):
+        '''affiche le nom de la reference si le moteur est arrete dessus'''
         if self.etat == 'ok' or self.etat == '?':
            
             precis = 2
@@ -793,22 +798,33 @@ class ONEMOTORGUI(QWidget):
     def take(self):
         sender = QtCore.QObject.sender(self)
         nbRef = str(sender.objectName()[0])
-        reply = QMessageBox.question(None, 'Sauvegarder Position ?', 
-                                     "Voulez-vous sauvegarder cette position ?", 
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, 
-                                     QMessageBox.StandardButton.No)
+        # Fenetre rouge pour bien distinguer la sauvegarde du deplacement
+        msg = QMessageBox(QMessageBox.Icon.Warning, 'Sauvegarder Position ?',
+                          "Voulez-vous sauvegarder cette position ?",
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        msg.setWindowIcon(QIcon(self.icon+'LOA.png'))
+        msg.setDefaultButton(QMessageBox.StandardButton.No)
+        msg.setStyleSheet("QMessageBox {background-color: #c00000;}"
+                          "QMessageBox QLabel {color: white; font: bold 11pt; background-color: transparent;}"
+                          "QMessageBox QPushButton {color: black; background-color: white; min-width: 70px; padding: 5px;}"
+                          "QMessageBox QPushButton:default {border: 3px solid black;}")
+        reply = msg.exec()
         if reply == QMessageBox.StandardButton.Yes:
             tpos = float(self.MOT[0].position())
             self.refValueStep[int(nbRef)-1] = tpos
             self.absRef[int(nbRef)-1].setValue(tpos*self.unitChange)
+            self.showRef()
             self.addLog("Référence", f"💾 Ref {nbRef} sauvegardée: {self.absRef[int(nbRef)-1].value():.2f} {self.unitName}")
 
     def ref(self):
         sender = QtCore.QObject.sender(self)
-        reply = QMessageBox.question(None, 'Aller à cette Position ?', 
-                                     "Voulez-vous aller à cette position ?", 
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, 
-                                     QMessageBox.StandardButton.No)
+        # parent = self : theme sombre
+        msg = QMessageBox(QMessageBox.Icon.Question, 'Aller à cette Position ?',
+                          "Voulez-vous aller à cette position ?",
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        msg.setWindowIcon(QIcon(self.icon+'LOA.png'))
+        msg.setDefaultButton(QMessageBox.StandardButton.No)
+        reply = msg.exec()
         if reply == QMessageBox.StandardButton.Yes:
             nbRef = str(sender.objectName()[0])
             for i in range(0, 1):
@@ -835,12 +851,16 @@ class ONEMOTORGUI(QWidget):
         vname = self.posText[int(nbRef)-1].text()
         for i in range(0, 1):
             self.refName[int(nbRef)-1] = str(vname)
+        self.showRef()
 
     def savRef(self):
         sender = QtCore.QObject.sender(self)
         nbRef = sender.objectName()[0]
-        vref = int(self.absRef[int(nbRef)-1].value())
-        self.refValueStep[int(nbRef)-1] = vref/self.unitChange
+        vref = self.absRef[int(nbRef)-1].value()
+        # ne rien changer si la valeur affichee (2 decimales) n'a pas ete modifiee
+        if abs(vref - self.refValueStep[int(nbRef)-1]*self.unitChange) > 0.00501:
+            self.refValueStep[int(nbRef)-1] = vref/self.unitChange
+            self.showRef()
     
     def preset(self):
         val, ok = QInputDialog.getDouble(self, 'Définir Position', 

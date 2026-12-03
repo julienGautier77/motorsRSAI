@@ -1126,6 +1126,7 @@ class THREEMOTORGUI(QWidget):
         a = a * self.unitChangeLat
         
         self.position_Lat.setText(f"{round(a, 2)} {self.unitNameTrans}")
+        self.showRefLat()  # la position peut arriver apres l'etat
     
     def EtatLat(self,etat):
         self.etatLat = etat
@@ -1150,6 +1151,10 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Lat.setText('❌ Erreur connexion')
                 self.enPosition_Lat.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
+        self.showRefLat()
+
+    def showRefLat(self):
+        '''affiche le nom de la reference si le moteur est arrete dessus'''
         positionConnue_Lat = 0
         if positionConnue_Lat == 0 and (self.etatLat == 'ok' or self.etatLat == '?'):
             self.enPosition_Lat.setText('✅')
@@ -1172,6 +1177,7 @@ class THREEMOTORGUI(QWidget):
         b = a
         a = a * self.unitChangeVert
         self.position_Vert.setText(f"{round(a, 2)} {self.unitNameTrans}")
+        self.showRefVert()  # la position peut arriver apres l'etat
 
     def EtatVert(self,etat):
         self.etatVert= etat   
@@ -1196,6 +1202,10 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Vert.setText('❌ Erreur connexion')
                 self.enPosition_Vert.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
+        self.showRefVert()
+
+    def showRefVert(self):
+        '''affiche le nom de la reference si le moteur est arrete dessus'''
         positionConnue_Vert = 0
         if positionConnue_Vert == 0 and (self.etatVert == 'ok' or self.etatVert == '?'):
             self.enPosition_Vert.setText('✅')
@@ -1218,6 +1228,7 @@ class THREEMOTORGUI(QWidget):
         a = a * self.unitChangeFoc
         
         self.position_Foc.setText(f"{round(a, 2)} {self.unitNameFoc}")
+        self.showRefFoc()  # la position peut arriver apres l'etat
 
     def EtatFoc(self,etat):  
         self.etatFoc = etat
@@ -1242,6 +1253,10 @@ class THREEMOTORGUI(QWidget):
                 self.enPosition_Foc.setText('❌ Erreur connexion')
                 self.enPosition_Foc.setStyleSheet('font: bold 8pt; color: red; background-color: #2d2d2d; border: 1px solid red;')
         
+        self.showRefFoc()
+
+    def showRefFoc(self):
+        '''affiche le nom de la reference si le moteur est arrete dessus'''
         positionConnue_Foc = 0
         if positionConnue_Foc == 0 and (self.etatFoc == 'ok' or self.etatFoc == '?'):
             self.enPosition_Foc.setText('✅')
@@ -1259,33 +1274,46 @@ class THREEMOTORGUI(QWidget):
 
     def take(self):
         sender = QtCore.QObject.sender(self)
-        reply = QMessageBox.question(None, 'Sauvegarder Position ?', 
-                                     "Voulez-vous sauvegarder cette position ?", 
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, 
-                                     QMessageBox.StandardButton.No)
+        # Fenetre rouge pour bien distinguer la sauvegarde du deplacement
+        msg = QMessageBox(QMessageBox.Icon.Warning, 'Sauvegarder Position ?',
+                          "Voulez-vous sauvegarder cette position ?",
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        msg.setWindowIcon(QIcon(self.icon+'LOA.png'))
+        msg.setDefaultButton(QMessageBox.StandardButton.No)
+        msg.setStyleSheet("QMessageBox {background-color: #c00000;}"
+                          "QMessageBox QLabel {color: white; font: bold 11pt; background-color: transparent;}"
+                          "QMessageBox QPushButton {color: black; background-color: white; min-width: 70px; padding: 5px;}"
+                          "QMessageBox QPushButton:default {border: 3px solid black;}")
+        reply = msg.exec()
         if reply == QMessageBox.StandardButton.Yes:
             tposLat = self.MOT[0].position()
             nbRef = str(sender.objectName()[0])
             self.refValueLatStep[int(nbRef)-1] = tposLat
             self.absLatRef[int(nbRef)-1].setValue(tposLat * self.unitChangeLat)
+            self.showRefLat()
             self.addLog("Référence", f"💾 Ref {nbRef} Lat sauvegardée: {self.absLatRef[int(nbRef)-1].value():.2f} {self.unitNameTrans}")
             
             tposVert = self.MOT[1].position()
             self.refValueVertStep[int(nbRef)-1] = tposVert
             self.absVertRef[int(nbRef)-1].setValue(tposVert * self.unitChangeVert)
+            self.showRefVert()
             self.addLog("Référence", f"💾 Ref {nbRef} Vert sauvegardée: {self.absVertRef[int(nbRef)-1].value():.2f} {self.unitNameTrans}")
             
             tposFoc = self.MOT[2].position()
             self.refValueFocStep[int(nbRef)-1] = tposFoc
             self.absFocRef[int(nbRef)-1].setValue(tposFoc * self.unitChangeFoc)
+            self.showRefFoc()
             self.addLog("Référence", f"💾 Ref {nbRef} Foc sauvegardée: {self.absFocRef[int(nbRef)-1].value():.2f} {self.unitNameFoc}")
 
     def ref(self):
         sender = QtCore.QObject.sender(self)
-        reply = QMessageBox.question(None, 'Aller à cette Position ?', 
-                                     "Voulez-vous aller à cette position ?", 
-                                     QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, 
-                                     QMessageBox.StandardButton.No)
+        # parent = self : theme sombre
+        msg = QMessageBox(QMessageBox.Icon.Question, 'Aller à cette Position ?',
+                          "Voulez-vous aller à cette position ?",
+                          QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        msg.setWindowIcon(QIcon(self.icon+'LOA.png'))
+        msg.setDefaultButton(QMessageBox.StandardButton.No)
+        reply = msg.exec()
         if reply == QMessageBox.StandardButton.Yes:
             nbRef = int(sender.objectName()[0])
             vref = []
@@ -1324,26 +1352,38 @@ class THREEMOTORGUI(QWidget):
         vname = self.posText[int(nbRef)-1].text()
         
         self.refNameLat[nbRef-1] = str(vname)
+        self.showRefLat()
         self.refNameVert[nbRef-1] = str(vname)
+        self.showRefVert()
         self.refNameFoc[nbRef-1] = str(vname)
+        self.showRefFoc()
 
     def savRefLat(self):
         sender = QtCore.QObject.sender(self)
         nbRefLat = sender.objectName()[0]
-        vrefLat = int(self.absLatRef[int(nbRefLat)-1].value())
-        self.refValueLatStep[int(nbRefLat)-1] = vrefLat / self.unitChangeLat
+        vrefLat = self.absLatRef[int(nbRefLat)-1].value()
+        # ne rien changer si la valeur affichee (2 decimales) n'a pas ete modifiee
+        if abs(vrefLat - self.refValueLatStep[int(nbRefLat)-1] * self.unitChangeLat) > 0.00501:
+            self.refValueLatStep[int(nbRefLat)-1] = vrefLat / self.unitChangeLat
+            self.showRefLat()
 
     def savRefVert(self):
         sender = QtCore.QObject.sender(self)
         nbRefVert = sender.objectName()[0]
-        vrefVert = int(self.absVertRef[int(nbRefVert)-1].value())
-        self.refValueVertStep[int(nbRefVert)-1] = vrefVert / self.unitChangeVert
+        vrefVert = self.absVertRef[int(nbRefVert)-1].value()
+        # ne rien changer si la valeur affichee (2 decimales) n'a pas ete modifiee
+        if abs(vrefVert - self.refValueVertStep[int(nbRefVert)-1] * self.unitChangeVert) > 0.00501:
+            self.refValueVertStep[int(nbRefVert)-1] = vrefVert / self.unitChangeVert
+            self.showRefVert()
 
     def savRefFoc(self):
         sender = QtCore.QObject.sender(self)
         nbRefFoc = sender.objectName()[0]
-        vrefFoc = int(self.absFocRef[int(nbRefFoc)-1].value())
-        self.refValueFocStep[int(nbRefFoc)-1] = vrefFoc / self.unitChangeFoc
+        vrefFoc = self.absFocRef[int(nbRefFoc)-1].value()
+        # ne rien changer si la valeur affichee (2 decimales) n'a pas ete modifiee
+        if abs(vrefFoc - self.refValueFocStep[int(nbRefFoc)-1] * self.unitChangeFoc) > 0.00501:
+            self.refValueFocStep[int(nbRefFoc)-1] = vrefFoc / self.unitChangeFoc
+            self.showRefFoc()
 
     def ShootAct(self):
         self.tir.TirAct()
