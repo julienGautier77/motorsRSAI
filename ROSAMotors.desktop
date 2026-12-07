@@ -2,7 +2,7 @@
 Version=1.0
 Type=Application
 Terminal=false
-Exec=/home/sallejaune/loaenv/bin/python3.12 /home/sallejaune/Documents/python/serverRSAI/RosaMotors.py
+Exec=/home/sallejaune/loaenv/bin/python3.12 /home/sallejaune/Documents/python/motorsRSAI/RosaMotors.py
 Name=MotorRSAI
 StartupNotify=true
-Icon=/home/sallejaune/Documents/python/serverRSAI/icons/moteur.png
+Icon=/home/sallejaune/Documents/python/motorsRSAI/icons/moteur.png
