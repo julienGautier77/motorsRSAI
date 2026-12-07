@@ -1,4 +1,4 @@
-# serveurRSAI_ZMQ
+# motorsRSAI (ex serveurRSAI_ZMQ)
 Interfaces (clients) for RSAI motors with ZMQ 
 
 ## Server
