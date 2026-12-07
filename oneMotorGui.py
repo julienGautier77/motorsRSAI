@@ -737,7 +737,7 @@ class ONEMOTORGUI(QWidget):
         a = a * self.unitChange
 
         self.position.setText(str(round(a, 2)) + f" {self.unitName}")
-        self.showRef()  # la position peut arriver apres l'etat
+        self.updateRefDisplay()  # la position peut arriver apres l'etat
         self.position.setStyleSheet("""
             QLabel {
                 font: bold 24pt;
@@ -774,9 +774,9 @@ class ONEMOTORGUI(QWidget):
                 self.enPosition.setText('❌ Équipement non connecté')
                 self.enPosition.setStyleSheet('font: bold 10pt; color: red; background-color: #2d2d2d; border: 1px solid red; padding: 5px;')
         
-        self.showRef()
+        self.updateRefDisplay()
 
-    def showRef(self):
+    def updateRefDisplay(self):
         '''affiche le nom de la reference si le moteur est arrete dessus'''
         if self.etat == 'ok' or self.etat == '?':
            
@@ -813,7 +813,7 @@ class ONEMOTORGUI(QWidget):
             tpos = float(self.MOT[0].position())
             self.refValueStep[int(nbRef)-1] = tpos
             self.absRef[int(nbRef)-1].setValue(tpos*self.unitChange)
-            self.showRef()
+            self.updateRefDisplay()
             self.addLog("Référence", f"💾 Ref {nbRef} sauvegardée: {self.absRef[int(nbRef)-1].value():.2f} {self.unitName}")
 
     def ref(self):
@@ -851,7 +851,7 @@ class ONEMOTORGUI(QWidget):
         vname = self.posText[int(nbRef)-1].text()
         for i in range(0, 1):
             self.refName[int(nbRef)-1] = str(vname)
-        self.showRef()
+        self.updateRefDisplay()
 
     def savRef(self):
         sender = QtCore.QObject.sender(self)
@@ -860,7 +860,7 @@ class ONEMOTORGUI(QWidget):
         # ne rien changer si la valeur affichee (2 decimales) n'a pas ete modifiee
         if abs(vref - self.refValueStep[int(nbRef)-1]*self.unitChange) > 0.00501:
             self.refValueStep[int(nbRef)-1] = vref/self.unitChange
-            self.showRef()
+            self.updateRefDisplay()
     
     def preset(self):
         val, ok = QInputDialog.getDouble(self, 'Définir Position', 
