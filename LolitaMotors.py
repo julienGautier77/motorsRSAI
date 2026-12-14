@@ -8,4 +8,4 @@ if __name__ == '__main__':
     
     s = MAINMOTOR(chamber ='lolita')
     s.show()
-    appli.exec_()
+    sys.exit(appli.exec())
