@@ -21,6 +21,7 @@ import pathlib
 import os 
 import time 
 import select
+import threading
 from PyQt6.QtCore import pyqtSignal
     
 rgbcolor_gray = '(0,48,57)'
@@ -30,6 +31,7 @@ isConnected = 0
 _sockobj    = None
 
 TirConnected = 0
+_lock = threading.Lock()  # one exchange with LabVIEW at a time (command / watch)
 
 
 # --------------------------------------
@@ -46,9 +48,48 @@ def tirConnect():
     try :
         a = _sockobj.connect((_serverHost, _serverPort))   # connect to LV
         isConnected = True
+        activeKeepAlive(_sockobj)
     except :
         isConnected = False
     return isConnected
+
+
+def activeKeepAlive(sock):
+    '''TCP keepalive : a LabVIEW PC switched off or a cable unplugged (no FIN sent)
+    is seen after ~10 s instead of 2 h'''
+    try:
+        sock.setsockopt(_socket.SOL_SOCKET, _socket.SO_KEEPALIVE, 1)
+        if hasattr(_socket, 'SIO_KEEPALIVE_VALS'):  # Windows : (on, idle ms, interval ms)
+            sock.ioctl(_socket.SIO_KEEPALIVE_VALS, (1, 5000, 1000))
+        else:  # Linux
+            sock.setsockopt(_socket.IPPROTO_TCP, _socket.TCP_KEEPIDLE, 5)
+            sock.setsockopt(_socket.IPPROTO_TCP, _socket.TCP_KEEPINTVL, 1)
+            sock.setsockopt(_socket.IPPROTO_TCP, _socket.TCP_KEEPCNT, 5)
+    except Exception as e:
+        print('keepalive not set:', e)
+
+
+def connexionFermee():
+    '''True if LabVIEW closed the connection (or the socket is unusable).
+    A readable socket is not enough : LabVIEW may have sent data. The connection is
+    closed when a read returns 0 byte ; MSG_PEEK leaves any data for passCommand'''
+    if _sockobj is None:
+        return True
+    if not _lock.acquire(blocking=False):
+        return False  # a command is waiting for LabVIEW's answer : it sees a closing itself
+    try:
+        rlist, _, _ = select.select([_sockobj], [], [], 0)
+        while rlist:
+            data = _sockobj.recv(65536)
+            if data == b'':
+                return True
+            print('LabVIEW (non demande) :', data)  # unread data : dropped, or it hides the closing
+            rlist, _, _ = select.select([_sockobj], [], [], 0)
+        return False
+    except (OSError, ValueError):
+        return True
+    finally:
+        _lock.release()
 
 
 def disconnect():
@@ -65,9 +106,9 @@ def disconnect():
 def passCommand(command):
     'passes a command to LabVIEW Server'
     # try :
-    _sockobj.send(command)
-#    time.sleep(0.5)
-    data = _sockobj.recv(65536)
+    with _lock:
+        _sockobj.send(command)
+        data = _sockobj.recv(65536)
     # except :
         # data = 0
     #execString = "lvdata = " + data
@@ -75,15 +116,20 @@ def passCommand(command):
     return data
 
 def Tir():
+    'True if LabVIEW answered, None if the connection is lost'
+    global isConnected
     try:
         print('Tir envoyé')
         recu =  passCommand(b"Tir")
+        if not recu:  # b'' : LabVIEW closed the connection
+            print('Tir : LabVIEW a ferme la connexion')
+            isConnected = False
+            return None
         print('Tir recu')
-        if recu is not None :
-            isConnected = True
-        return isConnected 
-    except:
-        print('issue with Tir')
+        return True
+    except Exception as e:
+        print('issue with Tir', e)
+        isConnected = False
         return None
     
 def stopTir():
@@ -98,14 +144,20 @@ def multi_shot(nb_freq,nb_tir):
         3 : 1.0 Hz
     """
     # print(b"Shot %i,%i" % (nb_freq,nb_tir))
-    try:
-        _sockobj.send(b"Shot %i,%i" % (nb_freq,nb_tir))
-        isConnected = True
-        print('tir salle program',nb_freq,nb_tir)
-    except:
-        print('issue with multi_shot passCommand')
+    global isConnected
+    if connexionFermee():
+        print('multi_shot : connexion LabVIEW perdue')
+        isConnected = False
         return None
-    return isConnected
+    try:
+        with _lock:
+            _sockobj.send(b"Shot %i,%i" % (nb_freq,nb_tir))
+        print('tir salle program',nb_freq,nb_tir)
+    except Exception as e:
+        print('issue with multi_shot passCommand', e)
+        isConnected = False
+        return None
+    return True
 
 class SalleJauneConnect(QWidget):
 
@@ -191,8 +243,9 @@ class SalleJauneConnect(QWidget):
                 self.isConnected = True
                 print('Connected to Labview')
                 self.widgetLayout.setEnabled(True)
+                self.testConnection.wait(2000)  # previous watch finished
                 self.testConnection.stop = False
-                #self.testConnection.start()
+                self.testConnection.start()  # watch the connection : LabVIEW may close it
             else:
                 self.connectButton.setStyleSheet("background-color: %s"%rgbcolor_gray)
                 self.connectButton.setText("Click to Connect")
@@ -201,32 +254,34 @@ class SalleJauneConnect(QWidget):
                 print('NOT connected to Labview')
                 self.testConnection.stopThread()
         else :
+            self.testConnection.stopThread()
             a = disconnect()
             self.connectButton.setStyleSheet("background-color: %s"%rgbcolor_gray)
             self.connectButton.setText("Click to Connect")
             self.isConnected  = False
             self.widgetLayout.setEnabled(False)
             print('NOT connected to Labview')
-            self.testConnection.stopThread()
     
     def diconnectedSig(self):
+        'connection lost (LabVIEW closed or stopped) : back to "Click to Connect"'
+        if self.isConnected is False:
+            return
+        self.testConnection.stopThread()
+        disconnect()
         self.connectButton.setStyleSheet("background-color: %s"%rgbcolor_gray)
         self.connectButton.setText("Click to Connect")
         self.isConnected  = False
         self.widgetLayout.setEnabled(False)
-        print('NOT connected to Labview')
-        self.testConnection.stopThread()
+        print('connexion LabVIEW perdue')
     
     def shoot(self):
         if isConnected == 1:
             if self.shootPossible == True:
                 a = Tir()
                 print("tir :", a)
-                if a == True:
-                    self.isConnected  = True
-                else: 
-                    a = "probleme tir"
+                if a is not True:
                     print("Probleme tir")
+                    self.diconnectedSig()
             else:
                 print('probleme TF ou bloqueur')
 
@@ -267,7 +322,8 @@ class multiTirThread(QtCore.QThread):
         if self.stop is False:
             self.freq = self.parent.but_freq.currentIndex()
             self.nb_tir = self.parent.but_nbtir.value()
-            multi_shot(self.freq,self.nb_tir)
+            if multi_shot(self.freq,self.nb_tir) is None:
+                self.parent.testConnection.signalConnection.emit(False)
               
     def stopThread(self):
         self.stop = True
@@ -292,18 +348,11 @@ class TESTCONNECTION(QtCore.QThread):
             time.sleep(1)
             if self.stop is True:
                 break
-            else :
-                try:
-                    #_sockobj.send(b'\x00',_socket.MSG_DONTWAIT)
-                    rlist, _, _ = select.select([_sockobj],[],[],0)
-                    self.connected = not bool(rlist)
-                    # print('connection Ok')
-                except Exception as e:
-                    print (e)
-                    self.connected = False
-            if self.connected is False :
+            self.connected = not connexionFermee()
+            if self.connected is False and self.stop is False:
                 print('connection perdue')
-                self.signalConnection.emit(self.connected) 
+                self.signalConnection.emit(self.connected)
+                break
 
     def stopThread(self): 
         self.stop = True 
